@@ -1,8 +1,22 @@
 precision highp float;
 varying vec2 uv;
 uniform float power,phase;
+uniform vec2 flare;
 
 void main() {
+  if(flare.y>0.){
+    float age=flare.x;
+    float radius=length(uv);
+    vec2 axis=mat2(.96,-.28,.28,.96)*uv;
+    float front=.15+.82*(1.-exp(-4.3*age));
+    float shock=exp(-abs(radius-front)*70.)*exp(-age*5.);
+    float jets=exp(-abs(axis.x)/(.009+.065*abs(axis.y)))*exp(-1.4*radius);
+    float glow=exp(-radius*7.)*exp(-age*6.);
+    vec3 flash=vec3(.36,.78,1.)*(shock+jets*exp(-age*4.)*2.6)
+              +vec3(.85,.96,1.)*glow*4.;
+    gl_FragColor=vec4(flash*flare.y*(1.-smoothstep(.74,.99,radius))*(1.-smoothstep(.5,.8,age)),0.);
+    return;
+  }
   vec2 p=uv/(.46+.54*power);
   float r=length(p);
   float edge=abs(r-.165);

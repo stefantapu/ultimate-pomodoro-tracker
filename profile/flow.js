@@ -43,6 +43,7 @@ function start(gl) {
   const extent=gl.getUniformLocation(lens,"extent");
   const power=gl.getUniformLocation(lens,"power");
   const phase=gl.getUniformLocation(lens,"phase");
+  const flare=gl.getUniformLocation(lens,"flare");
   const quad=gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER,quad);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
@@ -66,9 +67,13 @@ function start(gl) {
   gl.enableVertexAttribArray(a);
   const loc = name => gl.getUniformLocation(program,name);
   const gravity = loc("gravity");
+  const burst = loc("burst");
   const screen = loc("screen"), pointer = loc("pointer"), time = loc("time"), weights = loc("weights");
   let visible = false, paused = reduced.matches, frame = 0, last = 0, clock = 0, count;
   let mode=0, changed=0, transition=0, force=0, held=false, pulseUntil=0;
+  // Keep the explosion anchored to the last rendered hole, even if the pointer moves.
+  let releasePending=false, released=-Infinity, interrupted=-Infinity;
+  const blast=[0,0,0,0];
   const mix = [1,0,0], target = [.74,.45,0], mouse = [...target];
   const from = [...mix];
 
@@ -88,16 +93,20 @@ function start(gl) {
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.vertexAttribPointer(a,4,gl.UNSIGNED_SHORT,true,0,0);
     gl.uniform1f(gravity,force);
+    gl.uniform4fv(burst,blast);
     gl.uniform1f(time,clock);
     gl.uniform3fv(pointer,mouse);
     gl.uniform3fv(weights,mix);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.POINTS,0,count);
-    if (force>.001) {
+    const flashing=blast[3]>0 && blast[2]<.8 && !held;
+    if (force>.001 || flashing) {
       gl.useProgram(lens);
       gl.bindBuffer(gl.ARRAY_BUFFER,quad);
       gl.vertexAttribPointer(corner,2,gl.FLOAT,false,0,0);
-      gl.uniform2f(lensCenter,mouse[0]*2-1,1-mouse[1]*2);
+      const center=flashing ? blast : mouse;
+      gl.uniform2f(lensCenter,center[0]*2-1,1-center[1]*2);
+      gl.uniform2f(flare,blast[2],flashing ? blast[3] : 0);
       gl.uniform1f(power,force);
       gl.uniform1f(phase,clock);
       gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -114,10 +123,24 @@ function start(gl) {
     if (clock-changed >= transition+5) morph((mode+1)%modes.length,4);
     const progress=transition ? Math.min(1,(clock-changed)/transition) : 1;
     const blend=progress*progress*(3-2*progress);
-    const pressed=held || clock<pulseUntil;
-    force+=(Number(pressed)-force)*(1-Math.exp(-dt*(pressed?9:3.5)));
+    if (releasePending && clock>=pulseUntil) {
+      releasePending=false;
+      released=clock;
+      interrupted=Infinity;
+      blast[0]=mouse[0];
+      blast[1]=mouse[1];
+      blast[3]=force;
+      force=0;
+    }
+    if (blast[3]>0) {
+      blast[2]=clock-released;
+      if (blast[2]>=2.4 || clock-interrupted>.3) blast[3]=0;
+      else if (clock>interrupted) blast[3]*=Math.exp(-dt*17);
+    }
+    const pressed=held || releasePending;
+    force+=(Number(pressed)-force)*(1-Math.exp(-dt*(pressed?12:5)));
     for (let i=0;i<3;i++) {
-      mouse[i] += (target[i]-mouse[i])*(1-Math.exp(-dt*(pressed?19:7)));
+      if (!releasePending) mouse[i] += (target[i]-mouse[i])*(1-Math.exp(-dt*(pressed?19:7)));
       mix[i] = from[i]+(Number(i===mode)-from[i])*blend;
     }
     draw();
@@ -165,15 +188,18 @@ function start(gl) {
     move(e);
     if (!target[2]) return;
     held=true;
-    pulseUntil=clock+.38;
+    releasePending=false;
+    interrupted=clock;
+    pulseUntil=clock+.22;
     if (force<.05) { mouse[0]=target[0]; mouse[1]=target[1]; }
   },{passive:true});
-  function reset() { held=false; pulseUntil=0; target[2]=0; }
+  function reset() { held=false; releasePending=false; target[2]=0; }
   document.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse") reset()});
   window.addEventListener("blur",reset);
   window.addEventListener("pointerup",e=>{
-    if (!e.isPrimary) return;
+    if (!e.isPrimary || !held) return;
     held=false;
+    releasePending=true;
     if(e.pointerType!=="mouse") target[2]=0;
   });
   window.addEventListener("pointercancel",reset);
