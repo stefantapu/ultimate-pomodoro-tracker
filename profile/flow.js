@@ -1,4 +1,5 @@
 import vertex from "./flow.vert?raw";
+import horizon from "./horizon.frag?raw";
 
 const canvas = document.querySelector(".scene canvas");
 const controls = document.querySelector(".motion");
@@ -11,7 +12,7 @@ varying vec4 tint;
 void main() { gl_FragColor=tint; }
 `;
 
-function start(gl) {
+function link(gl,vert,frag) {
   const program = gl.createProgram();
   function attach(type, source) {
     const shader = gl.createShader(type);
@@ -21,10 +22,32 @@ function start(gl) {
     gl.attachShader(program,shader);
     gl.deleteShader(shader);
   }
-  attach(gl.VERTEX_SHADER,vertex);
-  attach(gl.FRAGMENT_SHADER,fragment);
+  attach(gl.VERTEX_SHADER,vert);
+  attach(gl.FRAGMENT_SHADER,frag);
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  return program;
+}
+
+function start(gl) {
+  const program = link(gl,vertex,fragment);
+  const lens = link(gl,`
+    attribute vec2 corner;
+    uniform vec2 center, extent;
+    varying vec2 uv;
+    void main() {
+      uv=corner;
+      gl_Position=vec4(center+corner*extent,0.,1.);
+    }`,horizon);
+  const lensCenter=gl.getUniformLocation(lens,"center");
+  const extent=gl.getUniformLocation(lens,"extent");
+  const power=gl.getUniformLocation(lens,"power");
+  const phase=gl.getUniformLocation(lens,"phase");
+  const quad=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,quad);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const corner=gl.getAttribLocation(lens,"corner");
+  gl.enableVertexAttribArray(corner);
   gl.useProgram(program);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
@@ -41,19 +64,46 @@ function start(gl) {
   gl.bufferData(gl.ARRAY_BUFFER,particles,gl.STATIC_DRAW);
   const a = gl.getAttribLocation(program,"seed");
   gl.enableVertexAttribArray(a);
-  gl.vertexAttribPointer(a,4,gl.UNSIGNED_SHORT,true,0,0);
   const loc = name => gl.getUniformLocation(program,name);
+  const gravity = loc("gravity");
   const screen = loc("screen"), pointer = loc("pointer"), time = loc("time"), weights = loc("weights");
   let visible = false, paused = reduced.matches, frame = 0, last = 0, clock = 0, count;
-  let mode = 0;
+  let mode=0, changed=0, transition=0, force=0, held=false, pulseUntil=0;
   const mix = [1,0,0], target = [.74,.45,0], mouse = [...target];
+  const from = [...mix];
+
+  function morph(index,seconds) {
+    mode=index;
+    changed=clock;
+    transition=seconds;
+    modes.forEach((b,i)=>{
+      b.setAttribute("aria-pressed",String(index===i));
+      from[i]=mix[i];
+      if (!seconds) mix[i]=Number(i===index);
+    });
+  }
 
   function draw() {
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.vertexAttribPointer(a,4,gl.UNSIGNED_SHORT,true,0,0);
+    gl.uniform1f(gravity,force);
     gl.uniform1f(time,clock);
     gl.uniform3fv(pointer,mouse);
     gl.uniform3fv(weights,mix);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.POINTS,0,count);
+    if (force>.001) {
+      gl.useProgram(lens);
+      gl.bindBuffer(gl.ARRAY_BUFFER,quad);
+      gl.vertexAttribPointer(corner,2,gl.FLOAT,false,0,0);
+      gl.uniform2f(lensCenter,mouse[0]*2-1,1-mouse[1]*2);
+      gl.uniform1f(power,force);
+      gl.uniform1f(phase,clock);
+      gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+    }
   }
   function tick(now) {
     frame = requestAnimationFrame(tick);
@@ -61,9 +111,14 @@ function start(gl) {
     const dt = Math.min((now-last)/1000,.06);
     clock += dt;
     last = now;
+    if (clock-changed >= transition+5) morph((mode+1)%modes.length,4);
+    const progress=transition ? Math.min(1,(clock-changed)/transition) : 1;
+    const blend=progress*progress*(3-2*progress);
+    const pressed=held || clock<pulseUntil;
+    force+=(Number(pressed)-force)*(1-Math.exp(-dt*(pressed?9:3.5)));
     for (let i=0;i<3;i++) {
-      mouse[i] += (target[i]-mouse[i])*(1-Math.exp(-dt*7));
-      mix[i] += (Number(i===mode)-mix[i])*(1-Math.exp(-dt*4));
+      mouse[i] += (target[i]-mouse[i])*(1-Math.exp(-dt*(pressed?19:7)));
+      mix[i] = from[i]+(Number(i===mode)-from[i])*blend;
     }
     draw();
   }
@@ -79,6 +134,10 @@ function start(gl) {
     canvas.width=Math.round(w*ratio);
     canvas.height=Math.round(h*ratio);
     gl.viewport(0,0,canvas.width,canvas.height);
+    const unit=w<=760 ? Math.min(w*.40,174) : Math.min(w*.205,h*.408);
+    gl.useProgram(lens);
+    gl.uniform2f(extent,unit*2/w,unit*2/h);
+    gl.useProgram(program);
     gl.uniform3f(screen,w,h,ratio);
     count = Math.min(limit, Math.round(Math.min(w/1440,h/740)**1.55 * 215000 + 9000));
     draw();
@@ -89,25 +148,35 @@ function start(gl) {
   reduced.onchange = () => {paused=reduced.matches;update()};
   pause.onclick = () => {paused=!paused;update()};
   modes.forEach((button,index)=>button.onclick=()=>{
-    mode=index;
-    modes.forEach((b,i)=>b.setAttribute("aria-pressed",String(index===i)));
-    if (paused) {
-      mix.forEach((_,i)=>mix[i]=Number(i===mode));
-      draw();
-    }
+    morph(index,paused?0:1.6);
+    if (paused) draw();
   });
   function move(e) {
-    if (paused || !visible) return;
+    if (paused || !visible || !e.isPrimary) return;
     const rect=canvas.getBoundingClientRect();
     target[0]=e.clientX/rect.width;
     target[1]=(e.clientY-rect.top)/rect.height;
-    target[2]=target[1]<1 ? 1 : 0;
+    target[2]=target[1]>=0 && target[1]<1 ? 1 : 0;
   }
   window.addEventListener("pointermove",move,{passive:true});
-  window.addEventListener("pointerdown",move,{passive:true});
-  document.addEventListener("pointerleave",()=>target[2]=0);
-  window.addEventListener("pointerup",e=>{if(e.pointerType!=="mouse")target[2]=0});
-  window.addEventListener("pointercancel",()=>target[2]=0);
+  window.addEventListener("pointerdown",e=>{
+    if (paused || !visible || !e.isPrimary || e.button!==0 ||
+        e.target.closest("a,button,select,#activity")) return;
+    move(e);
+    if (!target[2]) return;
+    held=true;
+    pulseUntil=clock+.38;
+    if (force<.05) { mouse[0]=target[0]; mouse[1]=target[1]; }
+  },{passive:true});
+  function reset() { held=false; pulseUntil=0; target[2]=0; }
+  document.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse") reset()});
+  window.addEventListener("blur",reset);
+  window.addEventListener("pointerup",e=>{
+    if (!e.isPrimary) return;
+    held=false;
+    if(e.pointerType!=="mouse") target[2]=0;
+  });
+  window.addEventListener("pointercancel",reset);
   canvas.addEventListener("webglcontextlost",()=>{
     cancelAnimationFrame(frame);
     fallback();

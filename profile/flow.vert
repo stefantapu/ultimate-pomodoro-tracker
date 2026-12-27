@@ -1,7 +1,7 @@
 precision highp float;
 attribute vec4 seed;
 uniform vec3 screen, pointer, weights;
-uniform float time;
+uniform float time,gravity;
 varying vec4 tint;
 
 mat2 turn(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
@@ -42,9 +42,18 @@ void main(){
   vec2 p=orbit*weights.x+wave*weights.y+sphere*weights.z;
   vec2 cursor=(pointer.xy-center)*screen.xy/unit;
   vec2 d=p-cursor;
-  float pull=pointer.z*exp(-5.*dot(d,d));
+  float pull=pointer.z*(1.-gravity)*exp(-5.*dot(d,d));
   p+=pull*(d*1.7+vec2(-d.y,d.x)*.9);
-  p+=clamp(cursor,-1.,1.)*.042*pointer.z;
+  p+=clamp(cursor,-1.,1.)*.042*pointer.z*(1.-gravity);
+  float capture=0.;
+  if(gravity>.001){
+    float dist=length(d);
+    float field=gravity*exp(-.54*dist*dist);
+    capture=gravity*(1.-smoothstep(.42,1.8,dist));
+    float spin=field*(2.5+.55*sin(time*2.7+6.*dist)+.35*z);
+    float contracted=mix(dist,.184+.025*z,.92*capture);
+    p=mix(p,cursor+turn(spin)*d*(contracted/max(dist,.001)),min(1.,gravity*4.));
+  }
   vec2 pos=center+p*unit/screen.xy;
 
   float band=weights.x*(.5+.47*sin(a+side*1.55-t*.18))+
@@ -66,7 +75,8 @@ void main(){
     size=.65+1.15*z;
     alpha=.08+.46*pow(z,4.)*(.55+.45*sin(t*4.+u*93.));
   }
-  tint=vec4(color,alpha+pull*.2);
+  color=mix(color,vec3(.56,1.,.94),capture*.65);
+  tint=vec4(color,(alpha+pull*.2)*(1.-.85*capture));
   gl_PointSize=screen.z*size;
   gl_Position=vec4(pos*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
 }

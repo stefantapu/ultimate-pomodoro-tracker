@@ -51,12 +51,9 @@ button[aria-pressed=true]{color:var(--mint);background:#6df4d41c}
 .bars{display:flex;gap:1%;height:160px;background:repeating-linear-gradient(#ffffff12 0 1px,transparent 1px 42px)}
 .bars button{flex:1;display:flex;align-items:center;justify-content:flex-end;flex-direction:column;gap:8px;font-size:12px;padding:0;min-width:0}
 .bars i{width:80%;max-width:60px;background:var(--level);border-radius:5px 5px 0 0;min-height:4px}
-#projects,#about{margin:110px auto}
-#projects .kicker,#about .kicker{margin-bottom:32px}
-#projects a{display:grid;grid-template-columns:38% auto 32px;align-items:center;border-top:1px solid var(--line);padding:28px 0;gap:18px}
-#projects strong{font-size:clamp(22px,2.1vw,36px);letter-spacing:-.04em}
-#projects span:not(.kicker span),#about p{color:#bbcad3;line-height:1.65}
-#projects svg{width:26px;height:26px}
+#about{margin:110px auto}
+#about .kicker{margin-bottom:32px}
+#about p{color:#bbcad3;line-height:1.65}
 #about p{max-width:780px;font-size:clamp(18px,1.5vw,24px);margin-bottom:20px}
 footer{padding:28px 0 44px;border-top:1px solid var(--line);color:var(--dim);font-size:14px}
 footer a{gap:10px}
@@ -84,10 +81,7 @@ footer svg{transform:rotate(180deg)}
   h2 svg{width:21px}
   .switch button{padding:6px 9px;font-size:12px}
   #summary,#source{font-size:13px}
-  #projects,#about{margin:70px auto}
-  #projects a{grid-template-columns:auto 24px;gap:9px}
-  #projects a span{grid-row:2}
-  #projects svg{grid-column:2;grid-row:1}
+  #about{margin:70px auto}
 }
 @media(max-width:560px){
   .hero{padding-bottom:40px}
