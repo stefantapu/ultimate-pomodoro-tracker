@@ -143,11 +143,6 @@ document.querySelectorAll(".legend i").forEach((el,i) => {
   el.style.background = levels[i];
   el.title = ["No time recorded","Under 3 hours","3–6 hours","6–9 hours","9+ hours"][i];
 });
-const stars = document.querySelector(".stars");
-for (let i=0;i<60;i++) {
-  const star = add(stars,"i");
-  star.style.cssText = "top:"+Math.random()*27+"%;left:"+Math.random()*100+"%;animation-delay:-"+Math.random()*8+"s";
-}
 load();
 new ResizeObserver(() => { plot.scrollLeft = plot.scrollWidth; }).observe(plot);
 document.addEventListener("visibilitychange",() => {
