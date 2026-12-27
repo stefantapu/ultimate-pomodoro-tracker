@@ -1,3 +1,7 @@
+> **Current site** — Stefan Tapu's personal page and daily PC activity log.
+> See [setup and tracker controls](tracker/README.md). The sections below
+> describe the archived Forge Timer app.
+
 # Ultimate Pomodoro Tracker
 
 A gamified Pomodoro timer built with React, TypeScript, Vite, and Supabase.

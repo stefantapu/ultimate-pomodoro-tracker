@@ -4,8 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/prerender-homepage-content.mjs",
+    "dev": "vite profile",
+    "build": "vite build profile --outDir ../dist --emptyOutDir",
+    "timer:dev": "vite",
+    "timer:build": "tsc -b && vite build && node scripts/prerender-homepage-content.mjs",
     "lint": "eslint .",
     "test": "vitest run --configLoader native",
     "test:watch": "vitest --configLoader native",
@@ -15,6 +17,7 @@
     "lighthouse:local": "npm run build && vite preview --host"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "5.3.2",
     "@supabase/supabase-js": "^2.100.1",
     "@vercel/analytics": "^2.0.1",
     "dayjs": "^1.11.20",

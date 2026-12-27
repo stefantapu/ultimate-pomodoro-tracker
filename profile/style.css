@@ -1,0 +1,106 @@
+@font-face{font-family:Manrope;src:url("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2") format("woff2");font-weight:200 800;font-display:swap}
+:root{color-scheme:dark;--mint:#6df4d4;--dim:#a1b5bf;--line:#ffffff20;--hero:clamp(580px,45vw,810px);background:#040d13;color:#f6fafb;font:16px Manrope,Arial,sans-serif;scroll-behavior:smooth;scroll-padding-top:32px}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}
+main,header,footer{width:min(84%,1220px);margin:auto}
+a,button{color:inherit;text-decoration:none;transition:color .2s,background .2s,transform .2s;cursor:pointer}
+a:hover,button:hover{color:var(--mint)}
+:focus-visible{outline:2px solid var(--mint);outline-offset:4px}
+svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.scene{position:absolute;inset:0 0 auto;z-index:-1;height:calc(var(--hero)*1.48);background:linear-gradient(0deg,#040d13 0%,transparent 34%),linear-gradient(90deg,#030d1685,transparent 65%),url(./valley.webp) 50% 50%/cover}
+.stars{position:absolute;inset:0;overflow:hidden}
+.stars i{position:absolute;border-radius:100%;width:2px;height:2px;background:#d9fffa;box-shadow:0 0 5px #8cf6ff;animation:twinkle 4s infinite alternate}
+@keyframes twinkle{0%,30%{opacity:.04}100%{opacity:.95}}
+header,nav,.actions,.primary,.contact,.kicker,.panel-top,h2,.bottom,.legend,footer,footer a{display:flex;align-items:center}
+header,footer,.panel-top,.bottom{justify-content:space-between}
+header{height:104px;font-size:15px;font-weight:650}
+.brand{display:flex}
+nav{gap:40px;margin-left:auto;margin-right:44px}
+.contact,.primary{gap:16px;border-radius:100px;font-weight:750}
+.contact{padding:11px 20px;border:1px solid #ffffff59;background:#06151a45}
+.contact:hover{background:#10242f}
+.contact svg{width:16px}
+.hero{height:calc(var(--hero) - 104px);display:flex;flex-direction:column;justify-content:center;align-items:start;padding-bottom:3vw}
+.kicker{gap:14px;color:var(--mint);text-transform:uppercase;font:600 14px/1.5 Consolas,monospace;letter-spacing:.13em}
+.kicker span{width:34px;height:2px;background:currentColor}
+h1{font-size:clamp(78px,7.9vw,125px);letter-spacing:-.062em;word-spacing:.04em;line-height:1.12;font-weight:800;margin:14px 0 24px -.048em}
+h1 span{color:var(--mint)}
+.hero p{font-size:clamp(19px,1.48vw,24px);color:#c4d2da;line-height:1.6;max-width:23em;letter-spacing:-.015em;font-weight:500;text-wrap:balance}
+.actions{gap:24px;margin-top:35px}
+.primary{padding:16px 25px;color:#05201f;background:var(--mint);font-size:15px;margin-right:7px}
+.primary:hover{background:#a5ffe9;color:#05201f;transform:translateY(-2px)}
+.social{display:block;fill:currentColor;stroke:none;width:24px;height:24px}
+#activity{background:linear-gradient(120deg,#0d1d26ed,#08151ee8);border:1px solid #b8edff29;border-radius:24px;backdrop-filter:blur(20px);padding:clamp(22px,2.4vw,40px);box-shadow:0 15px 48px #0002}
+h2{gap:14px;font-size:clamp(22px,1.8vw,30px);letter-spacing:-.04em}
+h2 svg{color:var(--mint);width:28px;height:28px}
+.switch{display:flex;gap:3px;padding:4px;border:1px solid var(--line);border-radius:11px;background:#030e16a6}
+button{border:none;background:none;color:var(--dim);font:inherit}
+.switch button{padding:7px 15px;font-size:13px;font-weight:700;border-radius:7px}
+button[aria-pressed=true]{color:var(--mint);background:#6df4d41c}
+#summary,.bottom{font-size:14px;color:var(--dim)}
+#summary{margin:6px 0 26px}
+#summary button{color:var(--mint);text-decoration:underline}
+#plot{overflow-x:auto;scrollbar-width:thin;scrollbar-color:#305362 transparent;padding-bottom:8px}
+.calendar{display:grid;grid-template-rows:20px repeat(7,auto);gap:clamp(3px,.3vw,6px);min-width:740px;font-size:12px;color:var(--dim)}
+.calendar span{align-self:center;white-space:nowrap;min-width:0}
+.cell,.legend i{border-radius:3px;display:block;background:var(--level,#1b303a);padding:0}
+.cell{width:100%;aspect-ratio:1}
+.cell:hover,.cell:focus-visible,.bars button:hover i,.bars button:focus-visible i{outline:1px solid white;outline-offset:1px}
+.legend{gap:5px;font-size:12px}
+.legend i{width:13px;height:13px}
+.legend i:first-child{margin-left:5px}
+.legend i:last-child{margin-right:5px}
+.bottom{margin-top:12px;gap:10px;font-size:13px;flex-wrap:wrap}
+.bars{display:flex;gap:1%;height:160px;background:repeating-linear-gradient(#ffffff12 0 1px,transparent 1px 42px)}
+.bars button{flex:1;display:flex;align-items:center;justify-content:flex-end;flex-direction:column;gap:8px;font-size:12px;padding:0;min-width:0}
+.bars i{width:80%;max-width:60px;background:var(--level);border-radius:5px 5px 0 0;min-height:4px}
+#projects,#about{margin:110px auto}
+#projects .kicker,#about .kicker{margin-bottom:32px}
+#projects a{display:grid;grid-template-columns:38% auto 32px;align-items:center;border-top:1px solid var(--line);padding:28px 0;gap:18px}
+#projects strong{font-size:clamp(22px,2.1vw,36px);letter-spacing:-.04em}
+#projects span:not(.kicker span),#about p{color:#bbcad3;line-height:1.65}
+#projects svg{width:26px;height:26px}
+#about p{max-width:780px;font-size:clamp(18px,1.5vw,24px);margin-bottom:20px}
+footer{padding:28px 0 44px;border-top:1px solid var(--line);color:var(--dim);font-size:14px}
+footer a{gap:10px}
+footer svg{transform:rotate(180deg)}
+@media(max-width:1050px){
+  main,header,footer{width:89%}
+  .scene{background-position:66% center}
+  .scene:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#030d16a6,transparent 71%)}
+  .calendar .weekday{position:sticky;left:0;z-index:1;background:#0c1b24;align-self:stretch;display:flex;align-items:center;box-shadow:0 0 6px 3px #0c1b24}
+  .hero p{max-width:47%;text-wrap:initial}
+  h1{font-size:8vw}
+}
+@media(max-width:760px){
+  .scene:after{background:linear-gradient(45deg,#030d16 16%,transparent 68%)}
+  :root{--hero:620px}
+  header{height:80px;font-size:13px}
+  nav{margin-right:0;gap:20px}
+  .brand img{width:39px}
+  .contact{display:none}
+  .scene{height:690px;background:linear-gradient(0deg,#040d13 0%,transparent 30%),linear-gradient(90deg,#030d16aa,transparent 86%),url(./valley.webp) 72% center/cover}
+  .hero{height:540px;padding:0;justify-content:end;padding-bottom:54px}
+  .hero p{font-size:17px;max-width:330px;color:#e3edf3;text-shadow:0 1px 6px #000}
+  .kicker{font-size:12px;gap:10px}
+  h1{font-size:clamp(46px,13vw,74px);margin:10px 0 16px}
+  .actions{gap:19px;margin-top:25px}
+  .primary{padding:14px 18px;font-size:14px;gap:10px}
+  #activity{padding:19px 16px;border-radius:17px}
+  h2{font-size:19px;gap:7px}
+  h2 svg{width:21px}
+  .switch button{padding:6px 9px;font-size:12px}
+  #summary{font-size:13px;margin:12px 0 20px}
+  #projects,#about{margin:70px auto}
+  #projects a{grid-template-columns:auto 24px;gap:9px}
+  #projects a span{grid-row:2}
+  #projects svg{grid-column:2;grid-row:1}
+}
+@media(max-width:560px){
+  .scene{background:linear-gradient(0deg,#040d13 5%,#040d13ed 28%,transparent 59%),linear-gradient(90deg,#030d1666,transparent 90%),url(./valley.webp) 78% top/auto 495px no-repeat}
+  .hero{padding-bottom:40px}
+  .calendar{min-width:720px}
+  .bottom{font-size:12px}
+}
+@media(max-width:380px){nav{gap:13px}.switch button{padding:5px 6px}h2{font-size:17px}.hero p{font-size:16px}}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
