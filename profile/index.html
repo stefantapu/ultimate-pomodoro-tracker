@@ -43,7 +43,15 @@
           <button data-range="7">7D</button><button data-range="30">30D</button><button data-range="365" aria-pressed="true">1Y</button>
         </div>
       </div>
-      <div id="summary" aria-live="polite">Loading daily totals…</div>
+      <div class="sources">
+        <select id="source" aria-label="Activity source">
+          <option value="all">All activity</option>
+          <option value="active">Active PC time</option>
+          <option value="screen">Screen time (est.)</option>
+          <option value="focus">Pomodoro focus</option>
+        </select>
+        <div id="summary" aria-live="polite">Loading daily totals…</div>
+      </div>
       <div id="plot"></div>
       <div class="bottom"><span id="detail">Active time · Completed days only</span><div class="legend">Less <i></i><i></i><i></i><i></i><i></i> More</div></div>
     </section>
@@ -58,6 +66,7 @@
       <p>At AT&amp;T, I work on messaging and streaming AI chat. Before that, I built e-commerce tools at Coolmod, including a dashboard that saved the team an estimated 260 hours of reporting a year.</p>
       <p>This domain used to be home to my Pomodoro timer. Now it answers a simpler question. How much time do I actually spend at my PC?</p>
       <p>My Windows tracker counts active minutes, skipping locked sessions and idle time after five minutes. It shares one total per day, after midnight in Madrid. No apps, keystrokes or live status.</p>
+      <p>Before 27 December 2026, I used Windows power logs to estimate screen time. They can include idle time and miss sessions. Where those logs are missing, the calendar shows recorded Pomodoro focus instead. Overlapping sources are never added together.</p>
     </section>
   </main>
   <footer>© Stefan Tapu<a href="#top">Back to top <svg><use href="#down"/></svg></a></footer>

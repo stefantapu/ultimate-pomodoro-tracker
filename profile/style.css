@@ -38,7 +38,8 @@ button{border:none;background:none;color:var(--dim);font:inherit}
 .switch button{padding:7px 15px;font-size:13px;font-weight:700;border-radius:7px}
 button[aria-pressed=true]{color:var(--mint);background:#6df4d41c}
 #summary,.bottom{font-size:14px;color:var(--dim)}
-#summary{margin:6px 0 26px}
+.sources{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;margin:14px 0 24px}
+#source{font:600 14px Manrope,Arial,sans-serif;color:var(--mint);background:#0b1c25;border:1px solid var(--line);border-radius:8px;padding:6px 8px;cursor:pointer}
 #summary button{color:var(--mint);text-decoration:underline}
 #plot{overflow-x:auto;scrollbar-width:thin;scrollbar-color:#305362 transparent;padding-bottom:8px}
 .calendar{display:grid;grid-template-rows:20px repeat(7,auto);gap:clamp(3px,.3vw,6px);min-width:740px;font-size:12px;color:var(--dim)}
@@ -90,7 +91,7 @@ footer svg{transform:rotate(180deg)}
   h2{font-size:19px;gap:7px}
   h2 svg{width:21px}
   .switch button{padding:6px 9px;font-size:12px}
-  #summary{font-size:13px;margin:12px 0 20px}
+  #summary,#source{font-size:13px}
   #projects,#about{margin:70px auto}
   #projects a{grid-template-columns:auto 24px;gap:9px}
   #projects a span{grid-row:2}

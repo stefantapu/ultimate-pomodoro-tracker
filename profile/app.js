@@ -5,7 +5,16 @@ const summary = document.querySelector("#summary");
 const detail = document.querySelector("#detail");
 const ranges = document.querySelectorAll("[data-range]");
 const levels = ["#1b303a","#195253","#21877b","#36b79e","#6df4d4"];
-const totals = new Map();
+const source = document.querySelector("#source");
+const records = {active:new Map(),screen:new Map(),focus:new Map()};
+const names = {active:"Active PC",screen:"Est. screen",focus:"Pomodoro"};
+const sources = Object.keys(records);
+function entries(date) {
+  const day = key(date);
+  return (source.value === "all" ? sources : [source.value])
+    .filter(id => records[id].has(day))
+    .map(id => ({name:names[id],minutes:records[id].get(day)}));
+}
 const dayMs = 86400000;
 const madrid = new Intl.DateTimeFormat("sv-SE", {timeZone:"Europe/Madrid"});
 const label = (date,options) => date.toLocaleDateString("en-GB",{timeZone:"UTC", ...options});
@@ -14,7 +23,7 @@ const duration = n => Math.floor(n/60)+"h "+(n%60)+"m";
 const color = n => levels[!n ? 0 : Math.min(4,1+Math.floor(n/180))];
 let range = 365;
 let loading = false;
-let failed = false;
+let failed = [];
 let today;
 
 function add(parent,tag,text="") {
@@ -26,18 +35,21 @@ function add(parent,tag,text="") {
 
 function render() {
   plot.replaceChildren();
-  detail.textContent = "Active time · Completed days only";
+  detail.textContent = source.value === "all" ? "Active PC → estimated screen → Pomodoro · First available per day" : "Completed days only";
   const dates = Array.from({length:range},(_,i) => new Date(today-(range-i)*dayMs));
-  const values = dates.map(date => totals.get(key(date))).filter(n => n !== undefined);
+  const days = dates.map(entries);
+  const values = days.map(day => day[0]?.minutes).filter(n => n !== undefined);
   const total = values.reduce((a,b) => a+b,0);
   const peak = Math.max(60,...values);
   if (loading) summary.textContent = "Loading daily totals…";
-  else if (failed) {
-    summary.textContent = "Daily totals unavailable. ";
+  else if (failed.length) {
+    summary.textContent = failed.join(" and ")+" unavailable. ";
     add(summary,"button","Retry").onclick = load;
   } else summary.textContent = values.length
-    ? duration(total)+" total · "+duration(Math.round(total/values.length))+" per recorded day"
-    : "No daily totals yet. New days appear after midnight in Madrid.";
+    ? source.value === "all" && new Set(days.flat().map(item => item.name)).size > 1
+      ? values.length+" days recorded · Select a day for details"
+      : duration(total)+" total · "+duration(Math.round(total/values.length))+" per recorded day"
+    : "No records for this period.";
 
   const year = range === 365;
   const grid = add(plot,"div");
@@ -52,9 +64,9 @@ function render() {
     });
   }
   dates.forEach((date,i) => {
-    const n = totals.get(key(date));
+    const n = days[i][0]?.minutes;
     const text = label(date,{day:"numeric",month:"short",year:"numeric"})+" · "+
-      (n === undefined ? "No record" : duration(n));
+      (days[i].map(item => item.name+" "+duration(item.minutes)).join(" · ") || "No record");
     const btn = add(grid,"button");
     btn.setAttribute("aria-label",text);
     btn.title = text;
@@ -85,27 +97,43 @@ function render() {
   plot.scrollLeft = plot.scrollWidth;
 }
 
+async function fetchRows(table,columns) {
+  const url = new URL(table,endpoint);
+  url.searchParams.set("select","day,"+columns);
+  url.searchParams.set("day","gte."+key(new Date(today-365*dayMs)));
+  const response = await fetch(url,{headers:{apikey},signal:AbortSignal.timeout(10000),cache:"no-store"});
+  if (!response.ok) throw new Error();
+  return response.json();
+}
+
 async function load() {
   if (loading) return;
   today = Date.parse(madrid.format(new Date())+"T00:00:00Z");
   loading = true;
   render();
   try {
-    const response = await fetch(endpoint+"?select=day,minutes&order=day.desc&limit=365",
-      {headers:{apikey},signal:AbortSignal.timeout(10000),cache:"no-store"});
-    if (!response.ok) throw new Error();
-    const rows = await response.json();
-    totals.clear();
-    for (const {day, minutes} of rows) totals.set(day, minutes);
-    failed = false;
-  } catch {
-    failed = true;
+    const [active,history] = await Promise.allSettled([
+      fetchRows("pc_daily","minutes"),fetchRows("pc_history","screen_minutes,focus_minutes")
+    ]);
+    failed = [];
+    if (active.status === "fulfilled") {
+      records.active = new Map(active.value.map(row => [row.day,row.minutes]));
+    } else failed.push("Active time");
+    if (history.status === "fulfilled") {
+      records.screen.clear();
+      records.focus.clear();
+      for (const {day,screen_minutes,focus_minutes} of history.value) {
+        if (screen_minutes != null) records.screen.set(day,screen_minutes);
+        if (focus_minutes != null) records.focus.set(day,focus_minutes);
+      }
+    } else failed.push("History");
   } finally {
     loading = false;
     render();
   }
 }
 
+source.onchange = render;
 ranges.forEach(btn => btn.onclick = () => {
   range = Number(btn.dataset.range);
   ranges.forEach(item => item.setAttribute("aria-pressed", String(item === btn)));
@@ -123,5 +151,5 @@ for (let i=0;i<60;i++) {
 load();
 new ResizeObserver(() => { plot.scrollLeft = plot.scrollWidth; }).observe(plot);
 document.addEventListener("visibilitychange",() => {
-  if (!document.hidden && (failed || key(new Date(today)) !== madrid.format(new Date()))) load();
+  if (!document.hidden && (failed.length || key(new Date(today)) !== madrid.format(new Date()))) load();
 });
