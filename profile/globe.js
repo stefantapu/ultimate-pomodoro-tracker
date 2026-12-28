@@ -98,7 +98,7 @@ for(let lon=0;lon<360;lon+=15) grid.push(Array.from({length:91},(_,i)=>vector(lo
 function renderSurface(){
   const g=surface, w=ocean.width, mid=w/2;
   const scale=w/520;
-  radius=w*.445*zoom;
+  radius=w*.445;
   sl=Math.sin(longitude*rad);cl=Math.cos(longitude*rad);
   sp=Math.sin(latitude*rad);cp=Math.cos(latitude*rad);
   g.setTransform(1,0,0,1,mid,mid);
@@ -237,11 +237,45 @@ export function orbit(now,track){
   if(track) path=track.map(p=>vector(p.lon,p.lat));
   paint();
 }
+const stage=document.querySelector('.instruments');
+const rails=[...stage.querySelectorAll('.rail')];
+function layout(animate=false,factor=1){
+  const width=document.documentElement.clientWidth;
+  const rail=clamp(width*.21,236,315);
+  const normal=stage.parentElement.clientWidth;
+  const available=Math.min(width*.98,normal+140);
+  const limit=available-2*rail-16;
+  const base=width<=950?Math.min(width*.82,540):Math.min(clamp(width*.375,468,600),limit-44);
+  const max=Math.min(2.4,width*.98/base);
+  // Give narrow desktops a first stop with the cards at the edges.
+  const stopAtEdge=width>950&&base*zoom<limit-30&&base*zoom*factor>limit;
+  zoom=clamp(stopAtEdge?limit/base:zoom*factor,.75,max);
+  const size=base*zoom;
+  const stacked=width<=950||size>limit+.5;
+  const moving=animate&&!reduced.matches&&stacked!==stage.classList.contains('stacked');
+  const previous=moving?rails.map(el=>el.getBoundingClientRect()):[];
+  const spread=normal+Math.max(0,size-base)*.6;
+  const span=stacked?normal:Math.min(available,Math.max(spread,size+2*rail+16));
+  stage.style.setProperty('--diameter',size+'px');
+  stage.style.setProperty('--rail',rail+'px');
+  stage.style.setProperty('--span',span+'px');
+  stage.classList.toggle('stacked',stacked);
+  document.querySelector('.scene').style.setProperty('--extent',size+400+'px');
+  document.querySelector('#in').disabled=zoom>=max;
+  document.querySelector('#out').disabled=zoom<=.75;
+  if(moving)rails.forEach((el,i)=>{
+    const from=previous[i],to=el.getBoundingClientRect();
+    el.animate([{transform:'translate('+(from.x-to.x)+'px,'+(from.y-to.y)+'px) scaleX('+from.width/to.width+')',opacity:.35},
+      {transform:'none',opacity:1}],{duration:420,easing:'ease-out'});
+  });
+}
+layout();
+window.addEventListener('resize',()=>layout());
 function magnify(factor){
-  zoom=clamp(zoom*factor,.75,2.4);dirty=true;paint();
+  layout(true,factor);
 }
 function reset(){
-  stop();zoom=1;goal={lon:19,lat:20};wake();
+  stop();zoom=1;layout(true);goal={lon:19,lat:20};wake();
 }
 document.querySelector('#in').onclick=()=>magnify(1.22);
 document.querySelector('#out').onclick=()=>magnify(1/1.22);
@@ -262,7 +296,7 @@ canvas.onpointermove=e=>{
   const dx=e.clientX-dragging.x,dy=e.clientY-dragging.y;
   if(Math.abs(dx)+Math.abs(dy)<4&&!dragging.moved)return;
   dragging.moved=true;stop();
-  const rate=150/(zoom*canvas.clientWidth);
+  const rate=150/canvas.clientWidth;
   longitude=dragging.lon-dx*rate;
   latitude=clamp(dragging.lat+dy*rate,-89,89);
   dirty=true;wake();

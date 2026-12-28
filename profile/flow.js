@@ -173,8 +173,8 @@ function start(gl) {
   }
   function resize() {
     const w=canvas.clientWidth, h=canvas.clientHeight, ratio=Math.min(devicePixelRatio,1.6);
-    canvas.width=Math.round(w*ratio);
-    canvas.height=Math.round(h*ratio);
+    if(canvas.width!==Math.round(w*ratio))canvas.width=Math.round(w*ratio);
+    if(canvas.height!==Math.round(h*ratio))canvas.height=Math.round(h*ratio);
     gl.viewport(0,0,canvas.width,canvas.height);
     const rect=earth.getBoundingClientRect();
     const unit=rect.width*.66;

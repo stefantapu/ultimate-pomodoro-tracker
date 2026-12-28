@@ -15,13 +15,14 @@ async function index(symbol){
   return {prices,asOf:meta.regularMarketTime*1000};
 }
 
-async function events(){
-  const response=await fetch('https://api.github.com/events?per_page=100',{
+async function additions(){
+  const response=await fetch('https://api.github.com/repos/stefantapu/ultimate-pomodoro-tracker/stats/code_frequency',{
     signal:AbortSignal.timeout(7000),headers:{'User-Agent':'WorldPulse-Activity','Accept':'application/vnd.github+json'}
   });
-  if(!response.ok)throw Error('Events unavailable');
+  if(response.status!==200)throw Error('Code statistics unavailable');
   const rows=await response.json();
-  return rows.map(({type,repo,created_at})=>({type,repo:{name:repo.name},created_at}));
+  if(!Array.isArray(rows)||!rows.length)throw Error('No statistics');
+  return rows.slice(-52);
 }
 
 export default async function handle(req,res){
@@ -32,8 +33,8 @@ export default async function handle(req,res){
   }
   res.setHeader('Content-Type','application/json');
   try{
-    const data=await (id==='git'?events():index(symbols[id]));
-    res.setHeader('Cache-Control',id==='git'?'public, s-maxage=180, stale-while-revalidate=120':'public, s-maxage=600, stale-while-revalidate=1800');
+    const data=await (id==='git'?additions():index(symbols[id]));
+    res.setHeader('Cache-Control',id==='git'?'public, s-maxage=1800, stale-while-revalidate=3600':'public, s-maxage=600, stale-while-revalidate=1800');
     res.end(JSON.stringify(data));
   }catch{
     res.statusCode=503;

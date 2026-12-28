@@ -2,6 +2,8 @@ import {twoline2satrec,propagate,eciToGeodetic,gstime} from 'satellite.js';
 import {earthquakes,locate,orbit} from './globe.js';
 import projections from './world-population.json';
 
+import snapshot from './code-frequency.json';
+
 const $=id=>document.getElementById(id);
 const minute=60000, hour=60*minute, day=24*hour;
 const jobs=[], streams={}, history={}, statuses={}, urls={
@@ -14,7 +16,11 @@ const jobs=[], streams={}, history={}, statuses={}, urls={
   "gold": "https://api.gold-api.com/price/XAU",
   "births": "https://api.worldbank.org/v2/country/WLD/indicator/SP.DYN.CBRT.IN?format=json&mrnev=1",
   "deaths": "https://api.worldbank.org/v2/country/WLD/indicator/SP.DYN.CDRT.IN?format=json&mrnev=1",
-  "git": "https://api.github.com/events?per_page=100",
+  "git": "https://api.github.com/repos/stefantapu/ultimate-pomodoro-tracker/stats/code_frequency",
+  "forecast": "https://services.swpc.noaa.gov/text/3-day-solar-geomag-predictions.txt",
+  "grid": "https://services.swpc.noaa.gov/products/noaa-scales.json",
+  "sun": $('sun').href,
+  "spots": "https://services.swpc.noaa.gov/json/solar-cycle/observed-solar-cycle-indices.json",
   "wind": "https://services.swpc.noaa.gov/products/summary/solar-wind-speed.json"
 };
 const format=(value,digits=0)=>value.toLocaleString('en-US',{maximumFractionDigits:digits,minimumFractionDigits:digits});
@@ -28,28 +34,17 @@ function signal(detail){window.dispatchEvent(new CustomEvent('pulse-change',{det
 // Reuse recent orbital elements across reloads. Never cache coordinates.
 async function request(id){
   if(id==='git'){
-    let recent=[];
-    for(const url of [urls.git,'/api/pulse?id=git']){
+    // GitHub returns 202 while recalculating after a push.
+    for(const url of ['/api/pulse?id=git',urls.git]){
       try{
         const response=await fetch(url,{signal:AbortSignal.timeout(6000),referrerPolicy:'no-referrer'});
-        requireData(response.ok);
-        const rows=(await response.json()).filter(row=>row.repo?.name && Number.isFinite(Date.parse(row.created_at)));
-        rows.sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
-        const latest=Date.parse(rows[0]?.created_at);
-        fresh(latest,2*day);
-        if(!recent.length||latest>Date.parse(recent[0].created_at))recent=rows;
-        if(Date.now()-latest>hour)continue;
-        try{localStorage.setItem('pulse-events',JSON.stringify(rows.slice(0,12).map(({repo,type,created_at})=>({repo:{name:repo.name},type,created_at}))))}catch{ /* Storage is optional. */ }
-        return rows;
-      }catch{ /* Try the shared feed if the visitor's quota is exhausted. */ }
+        requireData(response.status===200);
+        const weeks=await response.json();
+        requireData(Array.isArray(weeks)&&weeks.length>0);
+        return {weeks,asOf:Date.now()};
+      }catch{ /* Try the next source. */ }
     }
-    if(recent.length)return recent;
-    try{
-      const saved=JSON.parse(localStorage.getItem('pulse-events'));
-      fresh(Date.parse(saved[0].created_at),2*day);
-      return saved;
-    }catch{ /* No usable snapshot. */ }
-    throw Error('Public event feed unavailable');
+    return snapshot;
   }
   if(id==='tle'){
     try {
@@ -69,6 +64,8 @@ async function request(id){
   }
   const response=await fetch(urls[id],{signal:AbortSignal.timeout(12000),referrerPolicy:'no-referrer'});
   requireData(response.ok);
+  if(id==='forecast')return response.text();
+  if(id==='sun')return response.blob();
   return response.json();
 }
 function text(parent,tag,value){
@@ -129,13 +126,14 @@ feed('weather','Open-Meteo',15*minute,({current:c,daily})=>{
   const rise=daily.sunrise[0]*1000,set=daily.sunset[0]*1000;
   requireData([daily.sunrise[0],daily.sunset[0],c.temperature_2m,c.relative_humidity_2m,c.wind_speed_10m,c.weather_code,c.is_day].every(Number.isFinite));
   signal({night:c.is_day?0:1});
+  const season=['Winter','Spring','Summer','Autumn'][Math.floor(((new Date(c.time*1000).getUTCMonth()+1)%12)/3)];
   const icon=c.weather_code>1?'<path d="M6 19a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9Z"/>':
     c.is_day?'<circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>':'<path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/>';
   $('weather').innerHTML=`
     <div class="sky"><svg viewBox="0 0 24 24">${icon}</svg><strong class="num">${Math.round(c.temperature_2m)}°C</strong></div>
     <div class="info">${conditions.find(([codes])=>codes.includes(c.weather_code))?.[1]??'Weather code '+c.weather_code} · ${c.relative_humidity_2m}% humidity</div>
     <div class="measure"><span>Wind <strong>${Math.round(c.wind_speed_10m)} km/h</strong></span><span>${c.is_day?'Sunset':'Sunrise'} <strong>${madridClock.format(c.is_day?set:rise)}</strong></span></div>
-    <a class="credit" href="https://open-meteo.com/">Open-Meteo ↗</a>`;
+    <a class="credit" href="https://open-meteo.com/">Open-Meteo ↗</a><span class="season">${season}</span>`;
   return 'Model · '+madridClock.format(c.time*1000)+' Madrid';
 },'https://open-meteo.com/');
 function quote(id,prices,period,change,label=id.toUpperCase(),unit='$'){
@@ -240,7 +238,7 @@ feed('quakes','USGS · M4.5+',minute,({features,metadata})=>{
   previous=new Set(list.map(q=>q.id));
   earthquakes(list);
   $('quakes').innerHTML=`<div class="row"><strong class="num">${list.length}</strong><span>Worldwide · M4.5+</span></div>`;
-  for(const q of list.slice(0,5)){
+  for(const q of list.slice(0,4)){
     const row=text($('quakes'),'button','');row.className='event';
     text(row,'b','M'+q.mag.toFixed(1));
     text(row,'span',q.place);
@@ -257,7 +255,7 @@ feed('kp','NOAA SWPC',15*minute,data=>{
   requireData(rows.length>1&&rows.every(row=>row.n>=0&&row.n<=9));
   signal({kp:last.n});
   $('kp').innerHTML=`<div class="row"><strong class="num">Kp ${last.n.toFixed(2)}</strong><span>${last.n>=5?'Storm':last.n>=4?'Active':last.n>=3?'Unsettled':'Quiet'}</span></div>
-     ${chart(rows.map(row=>row.n),'#9eacff')}<div class="info">Geomagnetic index · 3h intervals</div>`;
+     ${chart(rows.map(row=>row.n),'#ffbc64')}<div class="info">Kp · 72h / 3h steps</div>`;
   return '3 h period · '+stamp(last.time);
 });
 feed('wind','NOAA · solar wind',15*minute,([reading])=>{
@@ -267,6 +265,65 @@ feed('wind','NOAA · solar wind',15*minute,([reading])=>{
   $('wind').innerHTML='<span>Solar wind</span><strong>'+Math.round(reading.proton_speed)+' km/s</strong>';
   return stamp(ms);
 });
+feed('spots','NOAA · solar cycle',day,rows=>{
+  const [before,last]=rows.filter(row=>Number.isFinite(row.ssn)&&row.ssn>=0).slice(-2);
+  const month=Date.parse(last['time-tag']+'-01T00:00:00Z');
+  fresh(month,100*day);
+  const label=new Date(month).toLocaleDateString('en-GB',{month:'short',timeZone:'UTC'});
+  const trend=last.ssn>before.ssn?'↑':last.ssn<before.ssn?'↓':'→';
+  $('spots').innerHTML='<span>Sunspot number · '+label+'</span><strong>'+last.ssn+' '+trend+'</strong>';
+  return last['time-tag']+' · Monthly';
+});
+let imageUrl;
+feed('sun','NOAA · SUVI 304 Å',15*minute,async blob=>{
+  const img=new Image();
+  img.alt='Solar disk and corona in extreme ultraviolet';
+  img.src=URL.createObjectURL(blob);
+  try{await img.decode()}catch(error){URL.revokeObjectURL(img.src);throw error}
+  if(imageUrl)URL.revokeObjectURL(imageUrl);
+  imageUrl=img.src;
+  $('sun').replaceChildren(img);
+  return 'Retrieved · '+stamp(Date.now());
+});
+const shortDate=ms=>new Date(ms).toLocaleDateString('en-GB',{month:'short',day:'numeric',timeZone:'UTC'});
+feed('forecast','NOAA · storm odds',hour,report=>{
+  const dates=report.match(/^:Prediction_dates:([^\n]+)/m)?.[1].match(/\d{4}\s+\w{3}\s+\d{1,2}/g);
+  const odds=report.match(/^Mid\/Major-Severe_Storm[ \t]+([\d \t]+)/m)?.[1].trim().split(/\s+/).map(Number);
+  requireData(dates?.length===3&&odds?.length===3&&odds.every(n=>n>=0&&n<=100));
+  const times=dates.map(date=>Date.parse(date+' 00:00 UTC'));
+  requireData(times[0]<Date.now()+day&&times[2]+day>Date.now());
+  $('forecast').innerHTML='<div>Major / severe storm · mid latitudes</div><div class="odds">'+times.map((ms,i)=>
+    '<span>'+shortDate(ms)+' <b>'+odds[i]+'%</b></span>').join('')+'</div>';
+  return shortDate(times[0])+' – '+shortDate(times[2]);
+});
+const gridEffects=['Below storm level','Weak fluctuations possible','High-latitude voltage alarms possible',
+  'Voltage corrections may be needed','Voltage control problems possible','Blackouts possible'];
+feed('grid','NOAA · grid outlook',30*minute,data=>{
+  const days=[data[1],data[2],data[3]];
+  const peak=Math.max(...days.map(d=>parseInt(d.G.Scale,10)));
+  requireData(days.some(d=>d.DateStamp===dateKey(Date.now()))&&gridEffects[peak]);
+  $('grid').innerHTML='<b>Power grid · G'+peak+'</b> '+gridEffects[peak];
+  $('grid').classList.toggle('alert',peak>0);
+  return days[0].DateStamp+' – '+days[2].DateStamp;
+});
+const broadcast=$('broadcast');
+function watch(camera){
+  const id=camera.dataset.video;
+  const frame=document.createElement('iframe');
+  frame.title=camera.textContent+' · Live from the ISS';
+  frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
+  frame.referrerPolicy='strict-origin-when-cross-origin';
+  frame.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute=1&playsinline=1';
+  $('player').replaceChildren(frame);
+  broadcast.querySelector('a').href='https://www.youtube.com/watch?v='+id;
+  for(const button of broadcast.querySelectorAll('[data-video]'))button.ariaPressed=String(button===camera);
+}
+$('watch').onclick=()=>{
+  broadcast.showModal();
+  watch(broadcast.querySelector('[aria-pressed=true]'));
+};
+for(const camera of broadcast.querySelectorAll('[data-video]'))camera.onclick=()=>watch(camera);
+broadcast.onclose=()=>$('player').replaceChildren();
 let sat, lastTrack=0;
 function position(ms){
   const date=new Date(ms),{position,velocity}=propagate(sat,date);
@@ -323,24 +380,38 @@ for(const id of ['births','deaths']){
     return date+' · Annual rate';
   });
 }
-feed('git','GitHub public events',2*minute,rows=>{
-  const latest=Date.parse(rows[0].created_at);
-  const repos=new Set();
-  $('git').replaceChildren();
-  for(const row of rows){
-    const name=row.repo.name;
-    if(repos.has(name))continue;
-    repos.add(name);
-    const link=text($('git'),'a','');
-    link.href='https://github.com/'+name.split('/').map(encodeURIComponent).join('/');
-    link.target='_blank';link.rel='noopener';link.title=name+' · '+stamp(Date.parse(row.created_at))+' UTC';
-    text(link,'span',name);
-    text(link,'small',row.type.replace(/Event$/,''));
-    if(repos.size===3)break;
+feed('git','GitHub · code frequency',hour,({weeks,asOf})=>{
+  const end=new Date(asOf);
+  end.setUTCHours(0,0,0,0);
+  const first=end.getTime()-(end.getUTCDay()+51*7)*day;
+  const counts=new Map(weeks.map(([start,added])=>[start*1000,added]));
+  let total=0;
+  const values=Array.from({length:52},(_,i)=>{
+    const added=counts.get(first+i*7*day)??0;
+    requireData(Number.isSafeInteger(added)&&added>=0);
+    return total+=added;
+  });
+  const archived=weeks===snapshot.weeks;
+  $('git').innerHTML=`<div class="row"><strong class="num">+${format(total)}</strong><span>lines added · 52w</span></div>
+    <div class="timeline">${chart(values,'#69f5d4')}<input type="range" min="0" max="51" value="51" aria-label="Weekly additions"></div>
+    <div class="row"><a href="https://github.com/stefantapu/ultimate-pomodoro-tracker/graphs/code-frequency" target="_blank" rel="noopener">This repo ↗</a><output></output></div>`;
+  const timeline=$('git').querySelector('.timeline'),slider=timeline.querySelector('input');
+  function select(index){
+    const value=shortDate(first+index*7*day)+' · +'+format(values[index]-(values[index-1]??0));
+    slider.value=index;
+    slider.ariaValueText='Week of '+value+' lines';
+    timeline.style.setProperty('--cursor',index*100/51+'%');
+    $('git').querySelector('output').textContent=archived?'Cached · '+shortDate(asOf):value+' this week';
+    if(index!==51)$('git').querySelector('output').textContent=value;
   }
-  const delayed=Date.now()-latest>hour;
-  text($('git'),'div',delayed?'Delayed · '+stamp(latest)+' UTC':'Public event sample · '+utc(latest)+' UTC').className='info';
-  return 'Sample · '+stamp(latest);
+  slider.oninput=()=>select(slider.valueAsNumber);
+  slider.onpointermove=e=>{
+    if(e.pointerType==='mouse')select(Math.round(51*Math.min(1,Math.max(0,e.offsetX/slider.clientWidth))));
+  };
+  slider.onpointerleave=()=>{if(document.activeElement!==slider)select(51)};
+  slider.onblur=()=>select(51);
+  select(51);
+  return (archived?'Snapshot':'Checked')+' · '+stamp(asOf);
 });
 function tick(){
   if(document.hidden)return;

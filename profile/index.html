@@ -71,8 +71,14 @@
           </article>
           <article>
             <h2><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Space weather</h2>
-            <div id="kp">Loading…</div>
-            <div class="row extra" id="wind">Solar wind · Loading…</div>
+            <div class="solar">
+              <a id="sun" target="_blank" rel="noopener" href="https://services.swpc.noaa.gov/images/animations/suvi/primary/304/latest.png" aria-label="Open full NOAA solar image">NOAA SUVI ↗</a>
+              <div id="kp">Loading…</div>
+            </div>
+            <div class="row" id="wind">Solar wind · Loading…</div>
+            <div class="row" id="spots">Sunspots · Loading…</div>
+            <div id="forecast">Storm outlook · Loading…</div>
+            <div id="grid">Power grid · Loading…</div>
           </article>
         </div>
       </div>
@@ -80,6 +86,7 @@
         <article>
           <h2><svg viewBox="0 0 24 24"><path d="m6 11 7 7 5-5-7-7zM3 8l5-5 3 3-5 5zm10 10 5-5 3 3-5 5zM2 14a8 8 0 0 1 8 8m-8-4a4 4 0 0 1 4 4M15 9l6-6"/></svg><button id="track">ISS position ↗</button></h2>
           <div id="iss">Loading…</div>
+          <button id="watch" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></svg>Watch ISS live</button>
         </article>
         <article>
           <h2><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2m0-18a4 4 0 0 1 0 8m2 3q4 1 4 7"/></svg>World population</h2>
@@ -91,12 +98,25 @@
           <div id="git">Loading…</div>
         </article>
       </div>
+      <dialog id="broadcast" aria-label="Live views from the ISS">
+        <form method="dialog"><button aria-label="Close">×</button></form>
+        <h2>Live from the ISS</h2>
+        <div class="cameras">
+          <button aria-pressed="true" data-video="-7rurBIgjgw">NASA</button>
+          <button aria-pressed="false" data-video="fO9e9jnhYK8">Sen · 4K</button>
+          <a target="_blank" rel="noopener">YouTube ↗</a>
+        </div>
+        <div id="player"></div>
+        <div class="info">Dark view or signal loss? Try the other camera.</div>
+      </dialog>
       <dialog id="credits" aria-label="Data sources">
         <form method="dialog"><button aria-label="Close">×</button></form>
         <h2>Data sources</h2>
         <p>Bitcoin's price change shifts the particle colors. Higher geomagnetic activity adds turbulence. New earthquakes send a pulse through the field. The palette cools at night in Madrid.</p>
         <p>Indices show points and may be delayed. Gold combines a current quote with daily <a href="https://frankfurter.dev/">XAU/USD history</a>. Population is interpolated between UN midyear projections, not a census count.</p>
         <div id="feed-status"></div>
+        <p><a href="https://www.swpc.noaa.gov/noaa-scales-explanation">NOAA G scale ↗</a> shows storm severity. Grid effects reflect the highest forecast level. Percentages are for major or severe geomagnetic storms at mid latitudes. Outage probabilities are unavailable. The solar cycle reading shows the monthly sunspot number and trend vs. the previous month. Seasons follow Madrid’s meteorological calendar.</p>
+        <p>GitHub counts cumulative additions to this site's repository across 52 UTC weeks, including the current partial week. Deletions are excluded.</p>
         <p>The dashed line shows the ISS ground track over a 90-minute window. Larger, faster pulses indicate higher earthquake magnitudes. Green marks Madrid. Earth geometry from <a href="https://github.com/topojson/world-atlas">Natural Earth via world-atlas ↗</a>. <a href="/licenses.txt">Licenses</a>. All times UTC except Madrid weather.</p>
         <button id="retry" hidden>Retry unavailable feeds</button>
       </dialog>
