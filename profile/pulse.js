@@ -1,8 +1,7 @@
 import {twoline2satrec,propagate,eciToGeodetic,gstime} from 'satellite.js';
 import {earthquakes,locate,orbit} from './globe.js';
 import projections from './world-population.json';
-
-import snapshot from './code-frequency.json';
+import {countPullRequests,query,weekEnd,weeklyActivity} from './github.js';
 
 const $=id=>document.getElementById(id);
 const minute=60000, hour=60*minute, day=24*hour;
@@ -16,7 +15,7 @@ const jobs=[], streams={}, history={}, statuses={}, urls={
   "gold": "https://api.gold-api.com/price/XAU",
   "births": "https://api.worldbank.org/v2/country/WLD/indicator/SP.DYN.CBRT.IN?format=json&mrnev=1",
   "deaths": "https://api.worldbank.org/v2/country/WLD/indicator/SP.DYN.CDRT.IN?format=json&mrnev=1",
-  "git": "https://api.github.com/repos/stefantapu/ultimate-pomodoro-tracker/stats/code_frequency",
+  "git": "https://github.com/search?type=pullrequests&q=is%3Apr+is%3Apublic",
   "forecast": "https://services.swpc.noaa.gov/text/3-day-solar-geomag-predictions.txt",
   "grid": "https://services.swpc.noaa.gov/products/noaa-scales.json",
   "sun": $('sun').href,
@@ -34,17 +33,17 @@ function signal(detail){window.dispatchEvent(new CustomEvent('pulse-change',{det
 // Reuse recent orbital elements across reloads. Never cache coordinates.
 async function request(id){
   if(id==='git'){
-    // GitHub returns 202 while recalculating after a push.
-    for(const url of ['/api/pulse?id=git',urls.git]){
-      try{
-        const response=await fetch(url,{signal:AbortSignal.timeout(6000),referrerPolicy:'no-referrer'});
-        requireData(response.status===200);
-        const weeks=await response.json();
-        requireData(Array.isArray(weeks)&&weeks.length>0);
-        return {weeks,asOf:Date.now()};
-      }catch{ /* Try the next source. */ }
-    }
-    return snapshot;
+    const now=Date.now();
+    let weeks=weeklyActivity(now).weeks;
+    try{
+      const response=await fetch('/api/pulse?id=git',{signal:AbortSignal.timeout(7000)});
+      requireData(response.ok);
+      const data=await response.json();
+      if(data.weeks?.length>=2)weeks=data.weeks;
+      if(Number.isSafeInteger(data.today)&&dateKey(data.asOf)===dateKey(now))return data;
+    }catch{ /* The direct request below uses a separate public quota. */ }
+    const today=await countPullRequests(dateKey(now)).catch(()=>null);
+    return {today,asOf:now,weeks};
   }
   if(id==='tle'){
     try {
@@ -380,38 +379,38 @@ for(const id of ['births','deaths']){
     return date+' · Annual rate';
   });
 }
-feed('git','GitHub · code frequency',hour,({weeks,asOf})=>{
-  const end=new Date(asOf);
-  end.setUTCHours(0,0,0,0);
-  const first=end.getTime()-(end.getUTCDay()+51*7)*day;
-  const counts=new Map(weeks.map(([start,added])=>[start*1000,added]));
-  let total=0;
-  const values=Array.from({length:52},(_,i)=>{
-    const added=counts.get(first+i*7*day)??0;
-    requireData(Number.isSafeInteger(added)&&added>=0);
-    return total+=added;
-  });
-  const archived=weeks===snapshot.weeks;
-  $('git').innerHTML=`<div class="row"><strong class="num">+${format(total)}</strong><span>lines added · 52w</span></div>
-    <div class="timeline">${chart(values,'#69f5d4')}<input type="range" min="0" max="51" value="51" aria-label="Weekly additions"></div>
-    <div class="row"><a href="https://github.com/stefantapu/ultimate-pomodoro-tracker/graphs/code-frequency" target="_blank" rel="noopener">This repo ↗</a><output></output></div>`;
-  const timeline=$('git').querySelector('.timeline'),slider=timeline.querySelector('input');
+feed('git','GitHub · public pull requests',5*minute,({weeks,today,asOf})=>{
+  const values=weeks.map(([,count])=>count);
+  requireData(values.every(n=>Number.isSafeInteger(n)&&n>=0));
+  const last=weeks.length-1,latest=weekEnd(weeks[last][0]);
+  const metric=today===null?values[last]:today;
+  const period=today===null?'week to '+shortDate(latest):'today';
+  const git=$('git');
+  const focused=git.querySelector('input')===document.activeElement;
+  const selected=focused?git.querySelector('input').valueAsNumber:last;
+  git.innerHTML=`<div class="row"><strong class="num">${format(metric)}</strong><span>public PRs · ${period}</span></div>
+    <div class="timeline">${chart(values,'#69f5d4')}<input type="range" min="0" max="${last}" value="${last}" aria-label="Public pull requests opened per week"></div>
+    <div class="row"><span>${weeks.length} weeks</span><a target="_blank" rel="noopener"><output></output> ↗</a></div>`;
+  const timeline=git.querySelector('.timeline'),slider=git.querySelector('input');
   function select(index){
-    const value=shortDate(first+index*7*day)+' · +'+format(values[index]-(values[index-1]??0));
+    const [start,count]=weeks[index],end=weekEnd(start);
+    const value=shortDate(start)+' – '+shortDate(end)+' · '+format(count);
     slider.value=index;
-    slider.ariaValueText='Week of '+value+' lines';
-    timeline.style.setProperty('--cursor',index*100/51+'%');
-    $('git').querySelector('output').textContent=archived?'Cached · '+shortDate(asOf):value+' this week';
-    if(index!==51)$('git').querySelector('output').textContent=value;
+    slider.ariaValueText=value+' pull requests';
+    timeline.style.setProperty('--cursor',index*100/last+'%');
+    git.querySelector('output').textContent=value;
+    git.querySelector('a').title='View public pull requests · '+start+' – '+end;
+    git.querySelector('a').href='https://github.com/search?type=pullrequests&q='+encodeURIComponent(query(start+'..'+end));
   }
   slider.oninput=()=>select(slider.valueAsNumber);
   slider.onpointermove=e=>{
-    if(e.pointerType==='mouse')select(Math.round(51*Math.min(1,Math.max(0,e.offsetX/slider.clientWidth))));
+    if(e.pointerType==='mouse')select(Math.round(last*Math.min(1,Math.max(0,e.offsetX/slider.clientWidth))));
   };
-  slider.onpointerleave=()=>{if(document.activeElement!==slider)select(51)};
-  slider.onblur=()=>select(51);
-  select(51);
-  return (archived?'Snapshot':'Checked')+' · '+stamp(asOf);
+  slider.onpointerleave=()=>{if(document.activeElement!==slider)select(last)};
+  slider.onblur=()=>select(last);
+  select(Math.min(selected,last));
+  if(focused)slider.focus({preventScroll:true});
+  return today===null?'Weekly through '+latest:'Checked · '+stamp(asOf);
 });
 function tick(){
   if(document.hidden)return;

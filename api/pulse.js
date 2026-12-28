@@ -1,3 +1,6 @@
+import { getCache } from '@vercel/functions';
+import { countPullRequests, weeklyActivity, weekEnd } from '../profile/github.js';
+
 const symbols = {sp500:'^GSPC',euro50:'^STOXX50E',nikkei:'^N225'};
 
 // Fixed destinations only. Cache public quotes at the edge for all visitors.
@@ -15,14 +18,23 @@ async function index(symbol){
   return {prices,asOf:meta.regularMarketTime*1000};
 }
 
-async function additions(){
-  const response=await fetch('https://api.github.com/repos/stefantapu/ultimate-pomodoro-tracker/stats/code_frequency',{
-    signal:AbortSignal.timeout(7000),headers:{'User-Agent':'WorldPulse-Activity','Accept':'application/vnd.github+json'}
-  });
-  if(response.status!==200)throw Error('Code statistics unavailable');
-  const rows=await response.json();
-  if(!Array.isArray(rows)||!rows.length)throw Error('No statistics');
-  return rows.slice(-52);
+async function activity(){
+  const now=Date.now(),date=new Date(now).toISOString().slice(0,10);
+  const cache=getCache({namespace:'forgetimer-github'});
+  const key='public-pr-weeks-v1';
+  const stored=await cache.get(key).catch(()=>null)??[];
+  const {missing}=weeklyActivity(now,stored);
+  // Limit backfill after eviction so one page view can't exhaust Search quotas.
+  const [today,...newWeeks]=await Promise.all([
+    countPullRequests(date).catch(()=>null),
+    ...missing.slice(-3).map(async start=>{
+      const count=await countPullRequests(start+'..'+weekEnd(start)).catch(()=>null);
+      return count===null?null:[start,count];
+    })
+  ]);
+  const updates=[...stored,...newWeeks.filter(Boolean)].sort(([a],[b])=>a.localeCompare(b)).slice(-52);
+  if(newWeeks.some(Boolean))await cache.set(key,updates,{ttl:90*86400}).catch(()=>{});
+  return {today,asOf:now,weeks:weeklyActivity(now,updates).weeks};
 }
 
 export default async function handle(req,res){
@@ -33,8 +45,8 @@ export default async function handle(req,res){
   }
   res.setHeader('Content-Type','application/json');
   try{
-    const data=await (id==='git'?additions():index(symbols[id]));
-    res.setHeader('Cache-Control',id==='git'?'public, s-maxage=1800, stale-while-revalidate=3600':'public, s-maxage=600, stale-while-revalidate=1800');
+    const data=await (id==='git'?activity():index(symbols[id]));
+    res.setHeader('Cache-Control',id==='git'?'public, s-maxage=300, stale-while-revalidate=60':'public, s-maxage=600, stale-while-revalidate=1800');
     res.end(JSON.stringify(data));
   }catch{
     res.statusCode=503;
