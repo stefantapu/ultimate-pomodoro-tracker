@@ -83,13 +83,13 @@ function start(gl) {
       desired[2]=Math.min(1,detail.quake/7);
     }
   });
-  const screen = loc("screen"), pointer = loc("pointer"), time = loc("time"), weights = loc("weights");
+  const screen = loc("screen"), hole = loc("hole"), time = loc("time"), weights = loc("weights");
   let visible = false, paused = reduced.matches, frame = 0, last = 0, clock = 0, count;
   let mode=0, changed=0, transition=0, force=0, held=false, pulseUntil=0;
   // Keep the explosion anchored to the last rendered hole, even if the pointer moves.
   let releasePending=false, released=-Infinity, interrupted=-Infinity;
   const blast=[0,0,0,0];
-  const mix = [1,0,0], target = [.74,.45,0], mouse = [...target];
+  const mix = [1,0,0], target = [0,0], mouse = [...target];
   const from = [...mix];
 
   function morph(index,seconds) {
@@ -111,7 +111,7 @@ function start(gl) {
     gl.uniform4fv(burst,blast);
     gl.uniform4fv(readings,data);
     gl.uniform1f(time,clock);
-    gl.uniform3fv(pointer,mouse);
+    gl.uniform2fv(hole,mouse);
     gl.uniform3fv(weights,mix);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.POINTS,0,count);
@@ -158,8 +158,12 @@ function start(gl) {
     const age=clock-quakeAt;
     data[2]=age<3 ? desired[2]*Math.sin(age*5)*Math.exp(-age*1.4) : 0;
     force+=(Number(pressed)-force)*(1-Math.exp(-dt*(pressed?12:5)));
+    if (held) {
+      const follow=1-Math.exp(-dt*19);
+      mouse[0]+=(target[0]-mouse[0])*follow;
+      mouse[1]+=(target[1]-mouse[1])*follow;
+    }
     for (let i=0;i<3;i++) {
-      if (!releasePending) mouse[i] += (target[i]-mouse[i])*(1-Math.exp(-dt*(pressed?19:7)));
       mix[i] = from[i]+(Number(i===mode)-from[i])*blend;
     }
     draw();
@@ -197,33 +201,32 @@ function start(gl) {
     morph(index,paused?0:1.6);
     if (paused) draw();
   });
-  function move(e) {
-    if (paused || !visible || !e.isPrimary) return;
+  function aimHole(e) {
     const rect=canvas.getBoundingClientRect();
-    target[0]=e.clientX/rect.width;
+    target[0]=(e.clientX-rect.left)/rect.width;
     target[1]=(e.clientY-rect.top)/rect.height;
-    target[2]=target[1]>=0 && target[1]<1 ? 1 : 0;
   }
-  window.addEventListener("pointermove",move,{passive:true});
+  window.addEventListener("pointermove",e=>{
+    if (held && e.isPrimary && !paused && visible) aimHole(e);
+  },{passive:true});
   window.addEventListener("pointerdown",e=>{
     if (paused || !visible || !e.isPrimary || e.button!==0 ||
         e.target.closest("a,button,select,article,dialog,#earth,#activity")) return;
-    move(e);
-    if (!target[2]) return;
+    aimHole(e);
+    if (target[1]<0 || target[1]>=1) return;
     held=true;
     releasePending=false;
     interrupted=clock;
     pulseUntil=clock+.22;
     if (force<.05) { mouse[0]=target[0]; mouse[1]=target[1]; }
   },{passive:true});
-  function reset() { held=false; releasePending=false; target[2]=0; }
+  function reset() { held=false; releasePending=false; }
   document.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse") reset()});
   window.addEventListener("blur",reset);
   window.addEventListener("pointerup",e=>{
     if (!e.isPrimary || !held) return;
     held=false;
     releasePending=true;
-    if(e.pointerType!=="mouse") target[2]=0;
   });
   window.addEventListener("pointercancel",reset);
   canvas.addEventListener("webglcontextlost",()=>{

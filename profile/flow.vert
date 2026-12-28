@@ -1,6 +1,7 @@
 precision highp float;
 attribute vec4 seed;
-uniform vec3 screen, pointer, weights;
+uniform vec3 screen, weights;
+uniform vec2 hole;
 uniform vec3 origin;
 uniform vec4 readings;
 uniform float time,gravity;
@@ -54,15 +55,15 @@ void main(){
   // Kp increases local turbulence. Only a new USGS event creates a wave.
   p+=readings.y*.17*vec2(sin(9.*p.y+time),cos(8.*p.x-time));
   p*=1.+readings.z*.28;
+  // p is relative to Earth in globe-scaled units. Keep the original
+  // centered hover field here even when there is no pointer on the page.
   vec2 base=p;
-  vec2 cursor=(pointer.xy-center)*screen.xy/unit;
-  vec2 d=p-cursor;
-  float pull=pointer.z*(1.-gravity)*exp(-5.*dot(d,d));
-  p+=pull*(d*1.7+vec2(-d.y,d.x)*.9);
-  p+=clamp(cursor,-1.,1.)*.042*pointer.z*(1.-gravity);
+  float repulsion=(1.-gravity)*exp(-5.*dot(p,p));
+  p+=repulsion*(p*1.7+vec2(-p.y,p.x)*.9);
   float capture=0.;
   if(gravity>.001){
-    p=mix(p,cursor+infall(d,gravity,capture),min(1.,gravity*4.));
+    vec2 cursor=(hole-center)*screen.xy/unit;
+    p=mix(p,cursor+infall(base-cursor,gravity,capture),min(1.,gravity*4.));
   }
   float heat=0.;
   if(burst.w>0.){
@@ -114,7 +115,7 @@ void main(){
     alpha/=1.+1.45*heat;
     size+=.22*heat;
   }
-  tint=vec4(color,(alpha+pull*.2)*(1.-.85*capture));
+  tint=vec4(color,(alpha+repulsion*.2)*(1.-.85*capture));
   gl_PointSize=screen.z*size;
   gl_Position=vec4(pos*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
 }
