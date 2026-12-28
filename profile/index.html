@@ -33,6 +33,7 @@
       <div class="instruments">
         <div class="planet">
           <div class="viewport">
+            <canvas id="terrain" aria-hidden="true" hidden></canvas>
             <canvas id="earth" tabindex="0" aria-label="Interactive Earth. Drag or use arrow keys to rotate. Plus and minus zoom. Home resets the view."></canvas>
             <div class="marker-label" hidden></div>
           </div>
@@ -117,7 +118,8 @@
         <div id="feed-status"></div>
         <p><a href="https://www.swpc.noaa.gov/noaa-scales-explanation">NOAA G scale ↗</a> shows storm severity. Grid effects reflect the highest forecast level. Percentages are for major or severe geomagnetic storms at mid latitudes. Outage probabilities are unavailable. The solar cycle reading shows the monthly sunspot number and trend vs. the previous month. Seasons follow Madrid’s meteorological calendar.</p>
         <p>GitHub activity counts pull requests opened across public repositories, including bots. Today starts at 00:00 UTC. The chart shows completed weeks from Monday to Sunday. GitHub search totals can change as repositories are indexed or made private.</p>
-        <p>The dashed line shows the ISS ground track over a 90-minute window. Larger, faster pulses indicate higher earthquake magnitudes. Green marks Madrid. Earth geometry from <a href="https://github.com/topojson/world-atlas">Natural Earth via world-atlas ↗</a>. <a href="/licenses.txt">Licenses</a>. All times UTC except Madrid weather.</p>
+        <p>Sunlight follows UTC using <a href="https://aa.usno.navy.mil/faq/sun_approx">USNO solar coordinates ↗</a>. City lights use NASA’s <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble 2016</a> composite. Daytime imagery comes from <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/">Blue Marble</a> with exaggerated <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps/">GEBCO relief</a>.</p>
+        <p>The dashed line shows the ISS ground track over a 90-minute window. Larger, faster pulses indicate higher earthquake magnitudes. Green marks Madrid. Fallback coastlines from <a href="https://github.com/topojson/world-atlas">Natural Earth via world-atlas ↗</a>. <a href="/licenses.txt">Licenses</a>. All times UTC except Madrid weather.</p>
         <button id="retry" hidden>Retry unavailable feeds</button>
       </dialog>
 

@@ -1,5 +1,7 @@
 import {feature} from 'topojson-client';
 import atlasURL from 'world-atlas/land-50m.json?url';
+import {createTerrain,nightPoints} from './terrain.js';
+import {sunlight} from './sun.js';
 
 const rad = Math.PI/180;
 const tau = Math.PI*2;
@@ -10,7 +12,8 @@ const spin = document.querySelector('#spin');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const pause=document.querySelector('.pause');
 export const madrid = {lat:40.4168, lon:-3.7038, label:'Madrid', color:'#72ffce'};
-let longitude=19, latitude=20, zoom=1, goal, selection, dragging, visible=false;
+const home={lon:31,lat:27};
+let longitude=home.lon, latitude=home.lat, zoom=1, goal, selection, dragging, visible=false;
 let sites=[], station, path=[], frame=0, radius, hits=[];
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 
@@ -64,14 +67,35 @@ function continents(atlas){
   }
   return new Float32Array(points);
 }
-let land=new Float32Array();
-fetch(atlasURL).then(response=>response.json()).then(atlas=>{
-  land=continents(atlas);
-  dirty=true;
-  paint();
-}).catch(()=>{
-  canvas.insertAdjacentText('afterend','Coastlines unavailable. Reload to retry.');
+const terrain=document.querySelector('#terrain');
+let land,drawTerrain,night;
+async function fallback(){
+  if(land)return;
+  try{
+    const atlas=await fetch(atlasURL);
+    land=continents(await atlas.json());
+    dirty=true;paint();
+  }catch{console.warn('Fallback coastlines unavailable')}
+  if(!drawTerrain){
+    night=await nightPoints(vector).catch(()=>null);
+    dirty=true;paint();
+  }
+}
+async function initTerrain(){
+  const timer=setTimeout(fallback,1700);
+  try{
+    drawTerrain=await createTerrain(terrain);
+    dirty=true;paint();
+  }catch(error){
+    console.warn('Using fallback globe',error);
+    fallback();
+  }finally{clearTimeout(timer)}
+}
+terrain.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();
+  drawTerrain=null;terrain.hidden=true;dirty=true;paint();fallback();
 });
+terrain.addEventListener('webglcontextrestored',initTerrain);
 const ocean=document.createElement('canvas');
 const surface=ocean.getContext('2d');
 let dirty=true;
@@ -103,6 +127,14 @@ function renderSurface(){
   sp=Math.sin(latitude*rad);cp=Math.cos(latitude*rad);
   g.setTransform(1,0,0,1,mid,mid);
   g.clearRect(-mid,-mid,w,w);
+  const sun=sunlight(Date.now());
+  if(drawTerrain){
+    drawTerrain(w,radius/mid,[cl,-sp*sl,cp*sl, 0,cp,sp, -sl,-sp*cl,cp*cl],sun);
+    terrain.hidden=false;
+    for(const points of grid)line(g,points,'#b4eaff1c',.52*scale);
+    dirty=false;
+    return;
+  }
   const grad=g.createRadialGradient(0,0,0,0,0,radius);
   for(const [p,c] of [[0,'#05101d'],[.7,'#061c30'],[.91,'#083852'],[.98,'#09657a'],[1,'#52d3e2']])grad.addColorStop(p,c);
   g.beginPath();g.arc(0,0,radius,0,tau);
@@ -112,16 +144,27 @@ function renderSurface(){
   for(const points of grid) line(g,points,'#69cede38',.68*scale);
   const dot=Math.max(1.25,radius*.0095);
   const palette=['#3c7bcb','#409cd6','#51bde6','#50d2e8','#5de4e4','#76f8e0','#acfff0'];
-  for(let i=0;i<land.length;i+=3){
+  for(let i=0;i<(land?.length??0);i+=3){
     const x=land[i], y=land[i+1], z=land[i+2];
     const d=sl*x+cl*z;
     const depth=cp*d+sp*y;
     if(depth<=0) continue;
     const px=cl*x-sl*z, py=sp*d-cp*y;
-    const tone=clamp(Math.floor(3.2-2.7*py-1.6*px+.6*Math.sin(i)),0,6);
+    const light=x*sun[0]+y*sun[1]+z*sun[2];
+    const tone=clamp(Math.floor(2+5*light+.6*Math.sin(i)),0,6);
+    g.globalAlpha=clamp(.5+light*2,.24,1);
     g.fillStyle=palette[tone];
     g.fillRect(px*radius-dot/2,py*radius-dot/2,dot,dot);
   }
+  g.fillStyle='#ffcb84';
+  for(let i=0;i<(night?.length??0);i+=4){
+    const x=night[i],y=night[i+1],z=night[i+2];
+    const depth=sl*x+cl*z,light=x*sun[0]+y*sun[1]+z*sun[2];
+    if(cp*depth+sp*y<=0||light>0)continue;
+    g.globalAlpha=night[i+3]*Math.min(1,-light*8);
+    g.fillRect((cl*x-sl*z)*radius,(sp*depth-cp*y)*radius,scale,scale);
+  }
+  g.globalAlpha=1;
   dirty=false;
 }
 
@@ -275,7 +318,7 @@ function magnify(factor){
   layout(true,factor);
 }
 function reset(){
-  stop();zoom=1;layout(true);goal={lon:19,lat:20};wake();
+  stop();zoom=1;layout(true);goal=home;wake();
 }
 document.querySelector('#in').onclick=()=>magnify(1.22);
 document.querySelector('#out').onclick=()=>magnify(1/1.22);
@@ -332,4 +375,8 @@ new ResizeObserver(()=>{
   canvas.width=canvas.height=ocean.width=ocean.height=size;
   dirty=true;paint();
 }).observe(canvas);
-new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;if(visible)wake()}).observe(canvas);
+function refreshSun(){dirty=true;if(visible&&!document.hidden)wake()}
+setInterval(refreshSun,10000);
+document.addEventListener('visibilitychange',refreshSun);
+new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;if(visible)refreshSun()}).observe(canvas);
+initTerrain();
