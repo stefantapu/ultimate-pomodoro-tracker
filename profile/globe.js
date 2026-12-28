@@ -186,9 +186,9 @@ function stationPose(half){
   const orbitScale=1+station.height/6371;
   const sx=x*orbitScale,sy=y*orbitScale;
   const pixels=canvas.width/canvas.clientWidth;
-  const span=clamp(canvas.clientWidth*.145,52,115);
+  const span=clamp(canvas.clientWidth*.035,16,22);
   const focus=selection===station?clamp((z-.85)/.15,0,1):0;
-  const size=(span+focus*(clamp(canvas.clientWidth*.32,106,218)-span))*pixels;
+  const size=span*(1+.35*focus)*pixels;
   if(z<0&&Math.hypot(sx,sy)+size*.58<radius)return;
 
   // Transport the forward direction into the view plane. This keeps the
@@ -199,7 +199,7 @@ function stationPose(half){
   const sun=sunlight(Date.now());
   const dot=up.reduce((sum,v,i)=>sum+v*sun[i],0);
   const eclipse=clamp((Math.sqrt(1-1/orbitScale**2)+dot)*24+.5,0,1);
-  return {x:sx,y:sy,z,size,angle,eclipse,site:station,hitRadius:size*.49,
+  return {x:sx,y:sy,z,size,angle,eclipse,site:station,hitRadius:22*pixels,
     left:50+sx*50/half,top:50+sy*50/half};
 }
 
