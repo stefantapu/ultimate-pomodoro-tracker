@@ -25,10 +25,11 @@ h1{font-size:clamp(44px,4vw,70px);margin:0 0 9px;letter-spacing:-.055em}
 .rail{transform-origin:top left}
 .orbit-controls button:disabled{opacity:.42;cursor:default}
 .planet{grid-row:1;grid-column:2;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;min-width:0}
-.viewport{position:relative;width:var(--diameter,min(92vw,540px));aspect-ratio:1;transition:width .34s}
+.viewport{position:relative;width:var(--diameter,min(92vw,540px));aspect-ratio:1;transition:width .34s;overflow:clip;overflow-clip-margin:clamp(0px,(100vw - var(--diameter))/2,60px)}
 #terrain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 0 5px #9ce5ff55) drop-shadow(0 0 16px #389ddd29)}
 #earth{position:relative;display:block;width:100%;height:100%;cursor:grab;touch-action:none;border-radius:50%}
 #earth:active{cursor:grabbing}
+#station{position:absolute;transform:translate(-50%,-50%);pointer-events:none;filter:brightness(var(--light,1)) drop-shadow(0 2px 2px #000c) drop-shadow(0 0 1px #e1f3ff70)}
 .marker-label{position:absolute;background:#031019ed;border:var(--border);padding:7px 10px;border-radius:7px;font:12px/1.35 Consolas,monospace;max-width:185px;transform:translate(-50%,-115%);pointer-events:none;text-align:center;box-shadow:0 3px 14px #0009}
 .orbit-controls{display:flex;justify-content:center;gap:6px;position:sticky;bottom:12px;z-index:1;margin:-4px 0 5px}
 .orbit-controls button{border:var(--border);border-radius:50%;width:36px;height:36px;display:grid;place-items:center;background:#04101ae6;font:20px Arial;color:#dce7ed}

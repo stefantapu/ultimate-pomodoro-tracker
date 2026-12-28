@@ -37,14 +37,28 @@ async function activity(){
   return {today,asOf:now,weeks:weeklyActivity(now,updates).weeks};
 }
 
+async function stationElements(){
+  const response=await fetch('https://www.amsat.org/tle/current/nasabare.txt',{signal:AbortSignal.timeout(6000)});
+  if(!response.ok)throw Error('Orbit unavailable');
+  const pair=(await response.text()).match(/^1 25544[^\r\n]*\r?\n2 25544[^\r\n]*/m);
+  if(!pair)throw Error('Missing ISS elements');
+  return pair[0];
+}
+
 export default async function handle(req,res){
   const id=new URL(req.url,'http://localhost').searchParams.get('id');
-  if(req.method!=='GET'||(!Object.hasOwn(symbols,id)&&id!=='git')){
+  if(req.method!=='GET'||(!Object.hasOwn(symbols,id)&&id!=='git'&&id!=='tle')){
     res.statusCode=404;
     return res.end();
   }
   res.setHeader('Content-Type','application/json');
   try{
+    if(id==='tle'){
+      const pair=await stationElements();
+      res.setHeader('Content-Type','text/plain; charset=utf-8');
+      res.setHeader('Cache-Control','public, s-maxage=7200, stale-while-revalidate=14400');
+      return res.end(pair);
+    }
     const data=await (id==='git'?activity():index(symbols[id]));
     res.setHeader('Cache-Control',id==='git'?'public, s-maxage=300, stale-while-revalidate=60':'public, s-maxage=600, stale-while-revalidate=1800');
     res.end(JSON.stringify(data));

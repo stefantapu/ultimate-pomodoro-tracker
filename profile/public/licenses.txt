@@ -1,3 +1,10 @@
+International Space Station
+---------------------------
+ISS views rendered from the International Space Station 3D Model by NASA
+Visualization Technology Applications and Development (VTAD).
+https://science.nasa.gov/resource/international-space-station-3d-model/
+Materials and lighting adjusted for visibility at map scale.
+
 Earth maps
 ----------
 Daytime: NASA Earth Observatory, Blue Marble Next Generation with Topography,

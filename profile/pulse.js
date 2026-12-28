@@ -24,7 +24,11 @@ const jobs=[], streams={}, history={}, statuses={}, urls={
 };
 const format=(value,digits=0)=>value.toLocaleString('en-US',{maximumFractionDigits:digits,minimumFractionDigits:digits});
 const madridClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit'});
-const backupOrbit='https://api.wheretheiss.at/v1/satellites/25544/tles?format=text';
+const orbitFeeds=[
+  ['AMSAT','https://www.amsat.org/tle/current/nasabare.txt','/api/pulse?id=tle'],
+  ['CelesTrak',urls.tle],
+  ['Where the ISS at','https://api.wheretheiss.at/v1/satellites/25544/tles?format=text']
+];
 const utc=ms=>new Date(ms).toISOString().slice(11,16);
 const stamp=ms=>new Date(ms).toISOString().slice(0,16).replace('T',' ');
 function requireData(ok){ if(!ok) throw Error('Invalid or stale feed'); }
@@ -46,19 +50,23 @@ async function request(id){
     return {today,asOf:now,weeks};
   }
   if(id==='tle'){
+    let saved;
     try {
-      const saved=JSON.parse(localStorage.getItem('pulse-orbit'));
-      if(saved && Date.now()-saved.received<4*hour && Date.now()>=saved.received)return saved;
+      const cached=JSON.parse(localStorage.getItem('pulse-orbit'));
+      if(cached&&cached.received<=Date.now()){
+        saved=parseOrbit(cached);
+        if(Date.now()-cached.received<4*hour)return saved;
+      }
     } catch { /* Storage is optional. */ }
-    for(const url of [urls.tle,backupOrbit]){
+    for(const [provider,url,proxy] of orbitFeeds){
       try{
-        const response=await fetch(url,{signal:AbortSignal.timeout(4500),referrerPolicy:'no-referrer'});
+        const response=await fetch(proxy??url,{signal:AbortSignal.timeout(6500),referrerPolicy:'no-referrer'});
         requireData(response.ok);
-        const data=await response.text();
-        requireData(data.includes('1 25544')&&data.includes('2 25544'));
-        return {data,backup:url===backupOrbit,received:Date.now()};
+        const result=parseOrbit({data:await response.text(),provider,received:Date.now()});
+        return saved&&saved.epoch>result.epoch?saved:result;
       }catch{ /* Try the alternate TLE provider. */ }
     }
+    if(saved)return saved;
     throw Error('Orbital elements unavailable');
   }
   const response=await fetch(urls[id],{signal:AbortSignal.timeout(12000),referrerPolicy:'no-referrer'});
@@ -334,6 +342,8 @@ function position(ms){
 function updateStation(){
   const now=Date.now();
   const pos=position(now);
+  const ahead=position(now+10000);
+  pos.heading={lon:ahead.lon,lat:ahead.lat};
   let track;
   if(now-lastTrack>30000){
     track=Array.from({length:181},(_,i)=>position(now+(i-90)*30000));
@@ -344,19 +354,23 @@ function updateStation(){
   $('iss').innerHTML=`<strong class="num">${coordinate(pos.lat,'N','S')} &nbsp;${coordinate(pos.lon,'E','W')}</strong>
     <div class="info">Orbit estimate · ${Math.round(pos.height)} km · ${pos.speed.toFixed(2)} km/s</div>`;
 }
-$('track').disabled=true;
-feed('tle','ISS orbit',4*hour,record=>{
-  const {data,backup}=record;
-  const lines=data.trim().split(/\r?\n/);
+function parseOrbit(record){
+  const lines=record.data.trim().split(/\r?\n/);
   const a=lines.find(s=>s.startsWith('1 25544')),b=lines.find(s=>s.startsWith('2 25544'));
+  requireData(a&&b);
   const model=twoline2satrec(a,b);
   const epoch=(model.jdsatepoch-2440587.5)*day;
   fresh(epoch,7*day);
+  return {model,epoch,record};
+}
+$('track').disabled=true;
+feed('tle','ISS orbit',4*hour,({model,epoch,record})=>{
   sat=model;lastTrack=0;updateStation();$('track').disabled=false;
   try{localStorage.setItem('pulse-orbit',JSON.stringify(record))}catch{ /* Storage is optional. */ }
   const anchor=statuses.tle.previousElementSibling;
-  anchor.href=backup?backupOrbit:urls.tle;
-  anchor.textContent=backup?'Where the ISS at ↗':'CelesTrak ↗';
+  const [name,url]=orbitFeeds.find(([name])=>name===record.provider)??orbitFeeds[record.backup?2:1];
+  anchor.href=url;
+  anchor.textContent=name+' ↗';
   return 'Orbit epoch · '+stamp(epoch);
 });
 const source=text($('feed-status'),'div','');

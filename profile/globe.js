@@ -2,6 +2,7 @@ import {feature} from 'topojson-client';
 import atlasURL from 'world-atlas/land-50m.json?url';
 import {createTerrain,nightPoints} from './terrain.js';
 import {sunlight} from './sun.js';
+import stationViews from './iss.webp';
 
 const rad = Math.PI/180;
 const tau = Math.PI*2;
@@ -171,31 +172,75 @@ function renderSurface(){
   dirty=false;
 }
 
-function drawStation(half,scale){
-  if(!station)return;
-  const [x,y,z]=project(vector(station.lon,station.lat));
+const craft=document.querySelector('#station');
+const hull=craft.getContext('2d');
+const views=new Image();
+views.onload=()=>paint();
+views.src=stationViews;
+let lastPose;
+
+function stationPose(half){
+  if(!station||!views.naturalWidth)return;
+  const up=vector(station.lon,station.lat);
+  const [x,y,z]=project(up);
   const orbitScale=1+station.height/6371;
-  const sx=x*orbitScale,sy=y*orbitScale-10*scale;
-  if((z<0&&Math.hypot(sx,sy)<radius) || Math.hypot(sx,sy)>half)return;
-  ctx.save();
-  ctx.strokeStyle='#ffed9f';ctx.lineWidth=scale;
-  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(sx,sy);ctx.stroke();
-  ctx.translate(sx,sy);ctx.scale(scale,scale);ctx.rotate(-.43);
-  ctx.shadowColor='#9fdcff';ctx.shadowBlur=6*scale;
-  ctx.fillStyle='#ffda87';ctx.fillRect(-21,-1,42,2);
-  ctx.shadowBlur=0;ctx.lineWidth=.85;
-  for(const column of [-20,-12,6,14]){
-    for(const row of [-13,1]){
-      ctx.fillStyle='#1e4174';ctx.strokeStyle='#ffca76';
-      ctx.fillRect(column,row,6,12);ctx.strokeRect(column,row,6,12);
-      ctx.fillStyle='#809cdd';
-      for(let j=3;j<12;j+=3)ctx.fillRect(column+.6,row+j,4.8,.65);
-    }
+  const sx=x*orbitScale,sy=y*orbitScale;
+  const pixels=canvas.width/canvas.clientWidth;
+  const span=clamp(canvas.clientWidth*.145,52,115);
+  const focus=selection===station?clamp((z-.85)/.15,0,1):0;
+  const size=(span+focus*(clamp(canvas.clientWidth*.32,106,218)-span))*pixels;
+  if(z<0&&Math.hypot(sx,sy)+size*.58<radius)return;
+
+  // Transport the forward direction into the view plane. This keeps the
+  // truss across the flight path even when approaching the limb head-on.
+  const next=vector(station.heading.lon,station.heading.lat);
+  const [dx,dy,dz]=project(next.map((v,i)=>v-up[i]));
+  const angle=Math.atan2(dy-y*dz/(1+z),dx-x*dz/(1+z))+Math.PI/2;
+  const sun=sunlight(Date.now());
+  const dot=up.reduce((sum,v,i)=>sum+v*sun[i],0);
+  const eclipse=clamp((Math.sqrt(1-1/orbitScale**2)+dot)*24+.5,0,1);
+  return {x:sx,y:sy,z,size,angle,eclipse,site:station,hitRadius:size*.49,
+    left:50+sx*50/half,top:50+sy*50/half};
+}
+
+function drawStation(pose){
+  craft.toggleAttribute('hidden',!pose);
+  if(!pose)return;
+  hits.push(pose);
+  const {x,y,z,size,angle,eclipse,left,top}=pose;
+  // Earthquake pulses repaint the overlay much more often than the ISS moves.
+  if(lastPose&&lastPose.x===x&&lastPose.y===y&&lastPose.size===size&&lastPose.angle===angle&&lastPose.eclipse===eclipse)return;
+  lastPose=pose;
+  const dim=Math.ceil(size*1.26);
+  if(craft.width!==dim)craft.width=craft.height=dim;
+  craft.style.width=100*dim/canvas.width+'%';
+  craft.style.left=left+'%';
+  craft.style.top=top+'%';
+  craft.style.setProperty('--light',1.06+.35*eclipse);
+  hull.save();
+  hull.clearRect(0,0,dim,dim);
+  hull.translate(dim/2,dim/2);
+  if(z<0){
+    hull.beginPath();
+    hull.rect(-dim/2,-dim/2,dim,dim);
+    hull.moveTo(radius-x,-y);
+    hull.arc(-x,-y,radius,0,tau);
+    hull.clip('evenodd');
   }
-  ctx.fillStyle='#faf9ed';ctx.fillRect(-2,-9,4,18);ctx.fillRect(-5,-4,10,7);
-  ctx.fillStyle='#a5bad1';ctx.fillRect(-3,-6,6,2);ctx.fillRect(-3,4,6,2);
-  ctx.restore();
-  hits.push({x:sx,y:sy,site:station});
+  hull.rotate(angle);
+  hull.imageSmoothingQuality='high';
+  // The atlas runs from a grazing view to an overhead view.
+  const frame=clamp(z*8,0,8),side=views.naturalWidth/3;
+  const draw=i=>hull.drawImage(views,(i%3)*side,Math.floor(i/3)*side,side,side,-size/2,-size/2,size,size);
+  const a=Math.floor(frame);
+  hull.globalAlpha=1-(frame-a);
+  draw(a);
+  if(frame>a){
+    hull.globalCompositeOperation='lighter';
+    hull.globalAlpha=frame-a;
+    draw(a+1);
+  }
+  hull.restore();
 }
 
 function pulsing(){
@@ -208,9 +253,18 @@ function paint(){
   ctx.setTransform(1,0,0,1,half,half);
   ctx.clearRect(-half,-half,2*half,2*half);
   ctx.drawImage(ocean,-half,-half);
+  const pose=stationPose(half);
+  ctx.save();
+  if(pose&&pose.z>=0){
+    ctx.beginPath();
+    ctx.rect(-half,-half,half*2,half*2);
+    ctx.moveTo(pose.x+pose.size*.48,pose.y);
+    ctx.arc(pose.x,pose.y,pose.size*.48,0,tau);
+    ctx.clip('evenodd');
+  }
   ctx.setLineDash([5*scale,5*scale]);
   line(ctx,path,'#fffad3af',1.25*scale);
-  ctx.setLineDash([]);
+  ctx.restore();
   hits=[];
   for(const site of [...sites,madrid]){
     const [x,y,z]=project(vector(site.lon,site.lat));
@@ -237,13 +291,13 @@ function paint(){
     ctx.strokeStyle='#fff';ctx.stroke();
     hits.push({x,y,site});
   }
-  drawStation(half,scale);
+  drawStation(pose);
   const focus=hits.find(item=>item.site===selection);
   tip.hidden=!focus;
   if(focus){
     tip.textContent=focus.site.label;
     tip.style.left=clamp(50+focus.x*50/half,24,76)+'%';
-    tip.style.top=clamp(50+focus.y*50/half-(focus.site===station?6:3),18,96)+'%';
+    tip.style.top=clamp(50+focus.y*50/half-(focus.size?focus.size*27/half:3),14,96)+'%';
   }
 }
 let painted=0;
@@ -353,7 +407,7 @@ canvas.onpointerup=e=>{
     const rect=canvas.getBoundingClientRect();
     const scale=canvas.width/rect.width;
     const x=(e.clientX-rect.left)*scale-canvas.width/2, y=(e.clientY-rect.top)*scale-canvas.width/2;
-    const hit=hits.filter(p=>Math.hypot(x-p.x,y-p.y)<17*scale).sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
+    const hit=hits.filter(p=>Math.hypot(x-p.x,y-p.y)<(p.hitRadius??17*scale)).sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
     if(hit)locate(hit.site);
     else {selection=null;paint()}
   }
