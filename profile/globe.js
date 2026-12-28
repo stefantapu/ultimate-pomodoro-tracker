@@ -117,7 +117,10 @@ function line(g,points,color,width=1){
 }
 const grid=[];
 for(let lat=-75;lat<=75;lat+=15) grid.push(Array.from({length:181},(_,i)=>vector(i*2,lat)));
-for(let lon=0;lon<360;lon+=15) grid.push(Array.from({length:91},(_,i)=>vector(lon,i*2-90)));
+for(let lon=0;lon<360;lon+=15){
+  const end=lon%30===0?75:60;
+  grid.push(Array.from({length:end+1},(_,i)=>vector(lon,i*2-end)));
+}
 
 function renderSurface(){
   const g=surface, w=ocean.width, mid=w/2;
@@ -131,7 +134,7 @@ function renderSurface(){
   if(drawTerrain){
     drawTerrain(w,radius/mid,[cl,-sp*sl,cp*sl, 0,cp,sp, -sl,-sp*cl,cp*cl],sun);
     terrain.hidden=false;
-    for(const points of grid)line(g,points,'#b4eaff1c',.52*scale);
+    for(const points of grid)line(g,points,'#dae9ec14',.52*scale);
     dirty=false;
     return;
   }
@@ -357,10 +360,19 @@ canvas.onpointerup=e=>{
   dragging=null;
 };
 canvas.onpointercancel=()=>{dragging=null};
+let lastZoom=-Infinity;
 canvas.addEventListener('wheel',event=>{
-  if(!event.shiftKey)return;
+  if(event.ctrlKey||event.metaKey||!event.deltaY)return;
+  const rect=canvas.getBoundingClientRect();
+  const distance=Math.hypot(event.clientX-rect.left-rect.width/2,event.clientY-rect.top-rect.height/2);
+  if(distance>rect.width*.445)return;
+  // Absorb trackpad momentum at a limit, then let a fresh gesture scroll the page.
+  const atLimit=document.querySelector(event.deltaY<0?'#in':'#out').disabled;
+  if(atLimit&&event.timeStamp-lastZoom>200)return;
+  lastZoom=event.timeStamp;
+  const unit=event.deltaMode===1?16:event.deltaMode===2?rect.height:1;
   event.preventDefault();
-  magnify(Math.exp(clamp(-event.deltaY*.002,-.25,.25)));
+  if(!atLimit)magnify(Math.exp(clamp(-event.deltaY*unit*.0018,-.22,.22)));
 },{passive:false});
 canvas.onkeydown=e=>{
   if(!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Home','+','=','-'].includes(e.key))return;

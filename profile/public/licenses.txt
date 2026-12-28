@@ -6,7 +6,7 @@ September 2004. https://science.nasa.gov/earth/earth-observatory/blue-marble-nex
 Night lights: NASA Earth Observatory, Black Marble 2016, based on Suomi NPP VIIRS.
 https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/
 
-Land elevation: Jesse Allen, NASA Earth Observatory, using GEBCO_08 data
+Land elevation and ocean bathymetry: Jesse Allen, NASA Earth Observatory, using GEBCO_08 data
 produced by the British Oceanographic Data Centre.
 https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps/
 

@@ -1,6 +1,7 @@
 import vertex from './earth.vert?raw';
 import fragment from './earth.frag?raw';
 import elevation from './gebco-elevation.jpg';
+import bathymetry from './gebco-bathymetry.jpg';
 import albedo from './blue-marble.jpg';
 import lights from './black-marble-2016.jpg';
 
@@ -74,7 +75,7 @@ export async function createTerrain(canvas){
   gl.uniform1i(uniform('columns'),columns);
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
-  await Promise.all(Object.entries({elevation,albedo,lights}).map(async ([name,url],i)=>{
+  await Promise.all(Object.entries({elevation,albedo,lights,bathymetry}).map(async ([name,url],i)=>{
     const image=await load(url,resolution);
     const mono=name!=='albedo';
     gl.activeTexture(gl.TEXTURE0+i);
