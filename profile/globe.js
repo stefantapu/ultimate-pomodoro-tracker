@@ -8,6 +8,7 @@ const ctx = canvas.getContext('2d');
 const tip = document.querySelector('.marker-label');
 const spin = document.querySelector('#spin');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const pause=document.querySelector('.pause');
 export const madrid = {lat:40.4168, lon:-3.7038, label:'Madrid', color:'#72ffce'};
 let longitude=19, latitude=20, zoom=1, goal, selection, dragging, visible=false;
 let sites=[], station, path=[], frame=0, radius, hits=[];
@@ -16,6 +17,26 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 function vector(lon,lat) {
   const scale=Math.cos(lat*rad);
   return [Math.sin(lon*rad)*scale,Math.sin(lat*rad),Math.cos(lon*rad)*scale];
+}
+
+// Keep successive vertices near each other across the date line. Draw
+// the clipped part again at the opposite edge of the cylindrical map.
+function coast(g,ring){
+  let prev=ring[0][0],west=prev,east=prev;
+  const points=ring.map(([lon,lat])=>{
+    const x=lon+360*Math.round((prev-lon)/360);
+    prev=x;
+    west=Math.min(west,x);east=Math.max(east,x);
+    return [x,lat];
+  });
+  if(Math.abs(prev-points[0][0])>180){
+    const pole=points[0][1]>0?90:-90;
+    points.push([prev,pole],[points[0][0],pole]);
+  }
+  for(let offset=west < -180 ? 360 : 0;offset>=(east>180?-360:0);offset-=360){
+    points.forEach(([lon,lat],i)=>g[i?'lineTo':'moveTo']((180+lon+offset)*6,(90-lat)*6));
+    g.closePath();
+  }
 }
 
 // Sample the Natural Earth coastlines once. Equally spaced parallels are
@@ -28,10 +49,7 @@ function continents(atlas){
   for(const land of feature(atlas,atlas.objects.land).features){
     for(const polygon of land.geometry.coordinates){
       g.beginPath();
-      for(const ring of polygon){
-        ring.forEach(([lon,lat],i)=>g[i?'lineTo':'moveTo']((180+lon)*6,(90-lat)*6));
-        g.closePath();
-      }
+      for(const ring of polygon)coast(g,ring);
       g.fill('evenodd');
     }
   }
@@ -107,6 +125,36 @@ function renderSurface(){
   dirty=false;
 }
 
+function drawStation(half,scale){
+  if(!station)return;
+  const [x,y,z]=project(vector(station.lon,station.lat));
+  const orbitScale=1+station.height/6371;
+  const sx=x*orbitScale,sy=y*orbitScale-10*scale;
+  if((z<0&&Math.hypot(sx,sy)<radius) || Math.hypot(sx,sy)>half)return;
+  ctx.save();
+  ctx.strokeStyle='#ffed9f';ctx.lineWidth=scale;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(sx,sy);ctx.stroke();
+  ctx.translate(sx,sy);ctx.scale(scale,scale);ctx.rotate(-.43);
+  ctx.shadowColor='#9fdcff';ctx.shadowBlur=6*scale;
+  ctx.fillStyle='#ffda87';ctx.fillRect(-21,-1,42,2);
+  ctx.shadowBlur=0;ctx.lineWidth=.85;
+  for(const column of [-20,-12,6,14]){
+    for(const row of [-13,1]){
+      ctx.fillStyle='#1e4174';ctx.strokeStyle='#ffca76';
+      ctx.fillRect(column,row,6,12);ctx.strokeRect(column,row,6,12);
+      ctx.fillStyle='#809cdd';
+      for(let j=3;j<12;j+=3)ctx.fillRect(column+.6,row+j,4.8,.65);
+    }
+  }
+  ctx.fillStyle='#faf9ed';ctx.fillRect(-2,-9,4,18);ctx.fillRect(-5,-4,10,7);
+  ctx.fillStyle='#a5bad1';ctx.fillRect(-3,-6,6,2);ctx.fillRect(-3,4,6,2);
+  ctx.restore();
+  hits.push({x:sx,y:sy,site:station});
+}
+
+function pulsing(){
+  return sites.length && !reduced.matches && !pause.classList.contains('stopped');
+}
 function paint(){
   if(!visible) return;
   if(dirty) renderSurface();
@@ -118,12 +166,23 @@ function paint(){
   line(ctx,path,'#fffad3af',1.25*scale);
   ctx.setLineDash([]);
   hits=[];
-  for(const site of [...sites,madrid,station].filter(Boolean)){
+  for(const site of [...sites,madrid]){
     const [x,y,z]=project(vector(site.lon,site.lat));
     if(z<0 || Math.hypot(x,y)>half) continue;
-    const size=scale*(site===selection?6:site.mag ? 3.6 : 5);
+    const strength=clamp((site.mag-4.5)/3,0,1);
+    const size=scale*(site===selection?6:site.mag ? 3.2+strength*2 : 5);
     ctx.strokeStyle=site.color;
     ctx.fillStyle=site.color;
+    if(site.mag && pulsing()){
+      const period=2500-strength*1500;
+      const phase=((performance.now()+site.time%period)%period)/period;
+      ctx.globalAlpha=(1-phase)*(.66+strength*.34);
+      ctx.lineWidth=scale*(1.4+strength*1.6);
+      ctx.beginPath();
+      ctx.arc(x,y,size*2+phase*scale*(12+strength*31),0,tau);
+      ctx.stroke();
+      ctx.globalAlpha=1;
+    }
     ctx.beginPath();ctx.arc(x,y,size*2.15,0,tau);
     ctx.lineWidth=scale*1.35;ctx.stroke();
     ctx.shadowColor=site.color;ctx.shadowBlur=scale*9;
@@ -132,28 +191,33 @@ function paint(){
     ctx.strokeStyle='#fff';ctx.stroke();
     hits.push({x,y,site});
   }
+  drawStation(half,scale);
   const focus=hits.find(item=>item.site===selection);
   tip.hidden=!focus;
   if(focus){
     tip.textContent=focus.site.label;
     tip.style.left=clamp(50+focus.x*50/half,24,76)+'%';
-    tip.style.top=clamp(50+focus.y*50/half-3,18,96)+'%';
+    tip.style.top=clamp(50+focus.y*50/half-(focus.site===station?6:3),18,96)+'%';
   }
 }
-function animate(){
+let painted=0;
+function animate(now){
   frame=0;
   if(!visible)return;
   if(goal){
+    dirty=true;
     const delta=((goal.lon-longitude)%360+540)%360-180;
     const f=reduced.matches?1:.115;
     longitude+=delta*f;
     latitude+=(goal.lat-latitude)*f;
     if(Math.abs(delta)+Math.abs(goal.lat-latitude)<.05 || reduced.matches) goal=null;
-  } else if(spin.ariaPressed==='true') longitude+=.10;
-  dirty=true;paint();
-  if(goal||spin.ariaPressed==='true') frame=requestAnimationFrame(animate);
+  } else if(spin.ariaPressed==='true') {longitude+=.10;dirty=true}
+  if(dirty||now-painted>32||!pulsing()){paint();painted=now}
+  if(goal||spin.ariaPressed==='true'||pulsing())wake();
 }
 function wake(){if(!frame) frame=requestAnimationFrame(animate)}
+new MutationObserver(wake).observe(pause,{attributes:true,attributeFilter:['class']});
+reduced.addEventListener('change',wake);
 function stop(){
   goal=null;selection=null;spin.ariaPressed='false';
 }
@@ -165,7 +229,7 @@ export function locate(site){
 }
 export function earthquakes(list){
   if(selection?.mag) selection=list.find(q=>q.id===selection.id);
-  sites=list;paint();
+  sites=list;paint();wake();
 }
 export function orbit(now,track){
   if(station && selection===station) selection=now;
@@ -201,7 +265,7 @@ canvas.onpointermove=e=>{
   const rate=150/(zoom*canvas.clientWidth);
   longitude=dragging.lon-dx*rate;
   latitude=clamp(dragging.lat+dy*rate,-89,89);
-  wake();
+  dirty=true;wake();
 };
 canvas.onpointerup=e=>{
   if(!dragging||!e.isPrimary)return;
@@ -227,7 +291,7 @@ canvas.onkeydown=e=>{
   if(e.key==='Home')return reset();
   if(e.key==='-'||e.key==='+'||e.key==='=')return magnify(e.key==='-'?.85:1.18);
   longitude+=e.key==='ArrowLeft'?-10:e.key==='ArrowRight'?10:0;
-  latitude=clamp(latitude+(e.key==='ArrowUp'?10:e.key==='ArrowDown'?-10:0),-89,89);wake();
+  latitude=clamp(latitude+(e.key==='ArrowUp'?10:e.key==='ArrowDown'?-10:0),-89,89);dirty=true;wake();
 };
 new ResizeObserver(()=>{
   const size=Math.round(canvas.clientWidth*Math.min(2,Math.max(1.5,devicePixelRatio)));

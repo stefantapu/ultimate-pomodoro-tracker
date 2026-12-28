@@ -1,5 +1,6 @@
 import {twoline2satrec,propagate,eciToGeodetic,gstime} from 'satellite.js';
 import {earthquakes,locate,orbit} from './globe.js';
+import projections from './world-population.json';
 
 const $=id=>document.getElementById(id);
 const minute=60000, hour=60*minute, day=24*hour;
@@ -11,7 +12,6 @@ const jobs=[], streams={}, history={}, statuses={}, urls={
   "btc": "https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=5",
   "eth": "https://api.kraken.com/0/public/OHLC?pair=ETHUSD&interval=5",
   "gold": "https://api.gold-api.com/price/XAU",
-  "population": "https://api.worldbank.org/v2/country/WLD/indicator/SP.POP.TOTL?format=json&mrnev=1",
   "births": "https://api.worldbank.org/v2/country/WLD/indicator/SP.DYN.CBRT.IN?format=json&mrnev=1",
   "deaths": "https://api.worldbank.org/v2/country/WLD/indicator/SP.DYN.CDRT.IN?format=json&mrnev=1",
   "git": "https://api.github.com/events?per_page=100",
@@ -19,6 +19,7 @@ const jobs=[], streams={}, history={}, statuses={}, urls={
 };
 const format=(value,digits=0)=>value.toLocaleString('en-US',{maximumFractionDigits:digits,minimumFractionDigits:digits});
 const madridClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit'});
+const backupOrbit='https://api.wheretheiss.at/v1/satellites/25544/tles?format=text';
 const utc=ms=>new Date(ms).toISOString().slice(11,16);
 const stamp=ms=>new Date(ms).toISOString().slice(0,16).replace('T',' ');
 function requireData(ok){ if(!ok) throw Error('Invalid or stale feed'); }
@@ -26,15 +27,49 @@ function fresh(ms,age){ requireData(Number.isFinite(ms)&&ms<Date.now()+minute*20
 function signal(detail){window.dispatchEvent(new CustomEvent('pulse-change',{detail}))}
 // Reuse recent orbital elements across reloads. Never cache coordinates.
 async function request(id){
+  if(id==='git'){
+    let recent=[];
+    for(const url of [urls.git,'/api/pulse?id=git']){
+      try{
+        const response=await fetch(url,{signal:AbortSignal.timeout(6000),referrerPolicy:'no-referrer'});
+        requireData(response.ok);
+        const rows=(await response.json()).filter(row=>row.repo?.name && Number.isFinite(Date.parse(row.created_at)));
+        rows.sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+        const latest=Date.parse(rows[0]?.created_at);
+        fresh(latest,2*day);
+        if(!recent.length||latest>Date.parse(recent[0].created_at))recent=rows;
+        if(Date.now()-latest>hour)continue;
+        try{localStorage.setItem('pulse-events',JSON.stringify(rows.slice(0,12).map(({repo,type,created_at})=>({repo:{name:repo.name},type,created_at}))))}catch{ /* Storage is optional. */ }
+        return rows;
+      }catch{ /* Try the shared feed if the visitor's quota is exhausted. */ }
+    }
+    if(recent.length)return recent;
+    try{
+      const saved=JSON.parse(localStorage.getItem('pulse-events'));
+      fresh(Date.parse(saved[0].created_at),2*day);
+      return saved;
+    }catch{ /* No usable snapshot. */ }
+    throw Error('Public event feed unavailable');
+  }
   if(id==='tle'){
     try {
       const saved=JSON.parse(localStorage.getItem('pulse-orbit'));
-      if(saved && Date.now()-saved.received<4*hour && Date.now()>=saved.received)return saved.data;
+      if(saved && Date.now()-saved.received<4*hour && Date.now()>=saved.received)return saved;
     } catch { /* Storage is optional. */ }
+    for(const url of [urls.tle,backupOrbit]){
+      try{
+        const response=await fetch(url,{signal:AbortSignal.timeout(4500),referrerPolicy:'no-referrer'});
+        requireData(response.ok);
+        const data=await response.text();
+        requireData(data.includes('1 25544')&&data.includes('2 25544'));
+        return {data,backup:url===backupOrbit,received:Date.now()};
+      }catch{ /* Try the alternate TLE provider. */ }
+    }
+    throw Error('Orbital elements unavailable');
   }
   const response=await fetch(urls[id],{signal:AbortSignal.timeout(12000),referrerPolicy:'no-referrer'});
   requireData(response.ok);
-  return id==='tle'?response.text():response.json();
+  return response.json();
 }
 function text(parent,tag,value){
   const el=document.createElement(tag);el.textContent=value;parent.append(el);return el;
@@ -54,7 +89,7 @@ function feed(id,name,period,render,source=urls[id]){
     job.busy=true;
     try{
       const data=await request(id);
-      const when=render(data);
+      const when=await render(data);
       status.textContent=when;
       const root=$(id==='tle'?'iss':id);
       root.title=name+' · '+when;
@@ -103,13 +138,13 @@ feed('weather','Open-Meteo',15*minute,({current:c,daily})=>{
     <a class="credit" href="https://open-meteo.com/">Open-Meteo ↗</a>`;
   return 'Model · '+madridClock.format(c.time*1000)+' Madrid';
 },'https://open-meteo.com/');
-function quote(id,prices,period,change){
+function quote(id,prices,period,change,label=id.toUpperCase(),unit='$'){
   requireData(prices.length>1&&prices.every(v=>Number.isFinite(v)&&v>0));
   const price=prices.at(-1),delta=change??100*(price/prices[0]-1);
   const up=delta>=0;
-  $(id).innerHTML=`<span><b>${id.toUpperCase()}</b><br>${period}</span>
+  $(id).innerHTML=`<span><b>${label}</b><br>${period}</span>
     ${chart(prices,up?'#69f5d4':'#ff917e')}
-    <span><strong>$${format(price,id==='eur'?4:2)}</strong><span class="${up?'up':'down'}">${up?'+':''}${delta.toFixed(2)}%</span></span>`;
+    <span><strong>${unit}${format(price,2)}</strong><span class="${up?'up':'down'}">${up?'+':''}${delta.toFixed(2)}%</span></span>`;
   return delta;
 }
 function showCrypto(id){
@@ -165,18 +200,30 @@ document.addEventListener('visibilitychange',()=>{
   else connect();
 });
 function dateKey(ms){return new Date(ms).toISOString().slice(0,10)}
-urls.eur='https://api.frankfurter.dev/v1/'+dateKey(Date.now()-day*38)+'..?base=EUR&symbols=USD';
-feed('eur','Frankfurter · EUR',hour*6,({rates})=>{
-  const dates=Object.keys(rates).sort();
-  const end=dates.at(-1);
-  fresh(Date.parse(end),day*8);
-  quote('eur',dates.filter(d=>Date.parse(end)-Date.parse(d)<=30*day).map(d=>rates[d].USD),'30d');
-  return 'Reference · '+end;
-});
-feed('gold','Gold API',5*minute,({symbol,currency,price,updatedAt})=>{
+const indices={sp500:['S&P 500','GSPC'],euro50:['EURO STOXX 50','STOXX50E'],nikkei:['Nikkei 225','N225']};
+for(const [id,[label,ticker]] of Object.entries(indices)){
+  urls[id]='/api/pulse?id='+id;
+  feed(id,label,10*minute,({prices,asOf})=>{
+    fresh(asOf,8*day);
+    quote(id,prices,'1mo · pts',undefined,label,'');
+    return 'Delayed · '+stamp(asOf);
+  },'https://finance.yahoo.com/quote/%5E'+ticker+'/history/');
+}
+let goldHistory;
+feed('gold','Gold API',5*minute,async ({symbol,currency,price,updatedAt})=>{
   requireData(symbol==='XAU'&&currency==='USD'&&Number.isFinite(price)&&price>0);
   fresh(Date.parse(updatedAt),5*day);
-  $('gold').innerHTML='<span>Gold / oz</span><strong>$'+format(price,2)+'</strong>';
+  const date=dateKey(Date.parse(updatedAt));
+  if(goldHistory?.date!==date){
+    const from=dateKey(Date.parse(date)-day*30);
+    const response=await fetch('https://api.frankfurter.dev/v2/rates?base=XAU&quotes=USD&from='+from+'&to='+date,{signal:AbortSignal.timeout(10000)});
+    requireData(response.ok);
+    const rows=(await response.json()).filter(row=>row.base==='XAU'&&row.quote==='USD'&&row.date<date);
+    rows.sort((a,b)=>a.date.localeCompare(b.date));
+    requireData(rows.length>=15);
+    goldHistory={date,prices:rows.map(row=>row.rate)};
+  }
+  quote('gold',[...goldHistory.prices,price],'30d',undefined,'Gold / oz');
   return stamp(Date.parse(updatedAt));
 });
 let previous;
@@ -193,7 +240,7 @@ feed('quakes','USGS · M4.5+',minute,({features,metadata})=>{
   previous=new Set(list.map(q=>q.id));
   earthquakes(list);
   $('quakes').innerHTML=`<div class="row"><strong class="num">${list.length}</strong><span>Worldwide · M4.5+</span></div>`;
-  for(const q of list.slice(0,3)){
+  for(const q of list.slice(0,5)){
     const row=text($('quakes'),'button','');row.className='event';
     text(row,'b','M'+q.mag.toFixed(1));
     text(row,'span',q.place);
@@ -241,26 +288,33 @@ function updateStation(){
   $('iss').innerHTML=`<strong class="num">${coordinate(pos.lat,'N','S')} &nbsp;${coordinate(pos.lon,'E','W')}</strong>
     <div class="info">Orbit estimate · ${Math.round(pos.height)} km · ${pos.speed.toFixed(2)} km/s</div>`;
 }
-feed('tle','CelesTrak · ISS',4*hour,data=>{
+$('track').disabled=true;
+feed('tle','ISS orbit',4*hour,record=>{
+  const {data,backup}=record;
   const lines=data.trim().split(/\r?\n/);
   const a=lines.find(s=>s.startsWith('1 25544')),b=lines.find(s=>s.startsWith('2 25544'));
   const model=twoline2satrec(a,b);
   const epoch=(model.jdsatepoch-2440587.5)*day;
   fresh(epoch,7*day);
   sat=model;lastTrack=0;updateStation();$('track').disabled=false;
-  try{
-    const saved=JSON.parse(localStorage.getItem('pulse-orbit'));
-    if(saved?.data!==data || Date.now()-saved.received>=4*hour)
-      localStorage.setItem('pulse-orbit',JSON.stringify({data,received:Date.now()}));
-  }catch{ /* Storage is optional. */ }
+  try{localStorage.setItem('pulse-orbit',JSON.stringify(record))}catch{ /* Storage is optional. */ }
+  const anchor=statuses.tle.previousElementSibling;
+  anchor.href=backup?backupOrbit:urls.tle;
+  anchor.textContent=backup?'Where the ISS at ↗':'CelesTrak ↗';
   return 'Orbit epoch · '+stamp(epoch);
 });
-feed('population','World Bank',day,([,rows])=>{
-  const {value,date}=rows[0];
-  requireData(Number.isFinite(value)&&/^\d{4}$/.test(date));
-  $('population').innerHTML=`<strong class="num">${format(value)}</strong><div class="info">World Bank · ${date} estimate</div>`;
-  return date+' · Annual estimate';
-});
+const source=text($('feed-status'),'div','');
+const un=text(source,'a','UN via Our World in Data ↗');
+un.href='https://ourworldindata.org/grapher/population-and-demography?age=all&country=~OWID_WRL&indicator=population&sex=all&variant=medium';
+un.target='_blank';un.rel='noopener';
+text(source,'span','WPP 2024 · Medium');
+function population(now){
+  const date=new Date(now);
+  const year=date.getUTCFullYear()-(date.getUTCMonth()<6?1:0);
+  const start=Date.UTC(year,6,1),end=Date.UTC(year+1,6,1);
+  const value=projections[year]+(projections[year+1]-projections[year])*(now-start)/(end-start);
+  $('population').querySelector('strong').textContent=Number.isFinite(value)?format(value):'Unavailable';
+}
 for(const id of ['births','deaths']){
   feed(id,'World Bank · '+id,day,([,rows])=>{
     const {value,date}=rows[0];
@@ -269,18 +323,29 @@ for(const id of ['births','deaths']){
     return date+' · Annual rate';
   });
 }
-feed('git','GitHub public events',5*minute,rows=>{
-  requireData(rows.length>0);
-  const latest=Math.max(...rows.map(r=>Date.parse(r.created_at)));
-  fresh(latest,6*hour);
-  const pushes=rows.filter(r=>r.type==='PushEvent').length;
-  const repos=rows.filter(r=>r.type==='CreateEvent'&&r.payload.ref_type==='repository').length;
-  $('git').innerHTML=`<strong class="num">${pushes} pushes · ${repos} new repos</strong><div class="info">Sample of ${rows.length} public events · ${utc(latest)} UTC</div>`;
+feed('git','GitHub public events',2*minute,rows=>{
+  const latest=Date.parse(rows[0].created_at);
+  const repos=new Set();
+  $('git').replaceChildren();
+  for(const row of rows){
+    const name=row.repo.name;
+    if(repos.has(name))continue;
+    repos.add(name);
+    const link=text($('git'),'a','');
+    link.href='https://github.com/'+name.split('/').map(encodeURIComponent).join('/');
+    link.target='_blank';link.rel='noopener';link.title=name+' · '+stamp(Date.parse(row.created_at))+' UTC';
+    text(link,'span',name);
+    text(link,'small',row.type.replace(/Event$/,''));
+    if(repos.size===3)break;
+  }
+  const delayed=Date.now()-latest>hour;
+  text($('git'),'div',delayed?'Delayed · '+stamp(latest)+' UTC':'Public event sample · '+utc(latest)+' UTC').className='info';
   return 'Sample · '+stamp(latest);
 });
 function tick(){
   if(document.hidden)return;
   const now=Date.now();
+  population(now);
   $('utc').textContent=new Date(now).toISOString().slice(11,19)+' UTC';
   $('local').textContent=madridClock.format(now);
   jobs.forEach(job=>{if(job.due<=now)job.run()});

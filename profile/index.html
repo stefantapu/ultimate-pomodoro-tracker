@@ -55,11 +55,13 @@
             <div id="weather">Loading…</div>
           </article>
           <article>
-            <h2><svg viewBox="0 0 24 24"><path d="m2 18 7-8 5 5 8-10m-7 0h7v7"/></svg>Markets <small>USD</small></h2>
+            <h2><svg viewBox="0 0 24 24"><path d="m2 18 7-8 5 5 8-10m-7 0h7v7"/></svg>Markets <small>USD / PTS</small></h2>
             <div class="quote" id="btc">BTC · Loading…</div>
             <div class="quote" id="eth">ETH · Loading…</div>
-            <div class="quote" id="eur">EUR · Loading…</div>
-            <div class="row extra" id="gold">Gold · Loading…</div>
+            <div class="quote" id="gold">Gold · Loading…</div>
+            <div class="quote" id="sp500">S&amp;P 500 · Loading…</div>
+            <div class="quote" id="euro50">EURO STOXX 50 · Loading…</div>
+            <div class="quote" id="nikkei">Nikkei 225 · Loading…</div>
           </article>
         </div>
         <div class="rail east">
@@ -81,7 +83,7 @@
         </article>
         <article>
           <h2><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2m0-18a4 4 0 0 1 0 8m2 3q4 1 4 7"/></svg>World population</h2>
-          <div id="population">Loading…</div>
+          <div id="population"><strong class="num">—</strong><div class="info">UN projection · interpolated estimate</div></div>
           <details><summary>Annual rates per 1,000 people</summary><div id="births">Loading…</div><div id="deaths">Loading…</div></details>
         </article>
         <article>
@@ -93,8 +95,9 @@
         <form method="dialog"><button aria-label="Close">×</button></form>
         <h2>Data sources</h2>
         <p>Bitcoin's price change shifts the particle colors. Higher geomagnetic activity adds turbulence. New earthquakes send a pulse through the field. The palette cools at night in Madrid.</p>
+        <p>Indices show points and may be delayed. Gold combines a current quote with daily <a href="https://frankfurter.dev/">XAU/USD history</a>. Population is interpolated between UN midyear projections, not a census count.</p>
         <div id="feed-status"></div>
-        <p>The dashed line shows the ISS ground track over a 90-minute window. Orange dots mark earthquakes. Green marks Madrid. Earth geometry from <a href="https://github.com/topojson/world-atlas">Natural Earth via world-atlas ↗</a>. <a href="/licenses.txt">Licenses</a>. All times UTC except Madrid weather.</p>
+        <p>The dashed line shows the ISS ground track over a 90-minute window. Larger, faster pulses indicate higher earthquake magnitudes. Green marks Madrid. Earth geometry from <a href="https://github.com/topojson/world-atlas">Natural Earth via world-atlas ↗</a>. <a href="/licenses.txt">Licenses</a>. All times UTC except Madrid weather.</p>
         <button id="retry" hidden>Retry unavailable feeds</button>
       </dialog>
 

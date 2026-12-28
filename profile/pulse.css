@@ -43,14 +43,22 @@ h1{font-size:clamp(44px,4vw,70px);margin:0 0 9px;letter-spacing:-.055em}
 .credit{display:inline-block;font-size:12px;margin-top:8px}
 .sky .num{font-size:clamp(36px,3vw,49px)}
 .measure{margin-top:14px;border-top:var(--border);padding-top:12px;display:flex;justify-content:space-between;gap:6px;font-size:13px}
-.quote{padding:12px 0;min-height:60px;font-size:13px}
+.quote{padding:7px 0;min-height:51px;font-size:12px;line-height:1.35}
 .quote:not(:last-child){border-bottom:var(--border)}
 .extra{padding-top:12px;font-size:13px}
 #wind{margin-top:12px;border-top:var(--border)}
 .signals details{font-size:13px;margin-top:8px;line-height:1.75}
 .signals summary{cursor:pointer;color:var(--mint)}
 .quote:last-child{padding-bottom:0}
-.quote b{font-size:14px;color:#e5edf3}
+.quote b{font-size:13px;color:#e5edf3}
+.quote>span:first-child{width:33%;overflow-wrap:break-word}
+.quote>span:last-child{flex-shrink:0}
+.quote .chart{min-width:32px;flex:1}
+.quote#euro50 b{font-size:12px}
+#git a{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:4px 0;font-size:13px;color:#e4f0f7}
+#git a:hover{color:var(--mint)}
+#git span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#git small{color:var(--mint)}
 .quote strong{display:block;font-size:15px}
 .quote>span:last-child{text-align:right}
 .up{color:#65f0bf}.down{color:#ff917e}

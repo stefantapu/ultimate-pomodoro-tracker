@@ -188,6 +188,7 @@ function start(gl) {
   }
   new ResizeObserver(resize).observe(canvas);
   new ResizeObserver(resize).observe(earth);
+  new ResizeObserver(resize).observe(document.querySelector('.instruments'));
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update()}).observe(canvas);
   document.addEventListener("visibilitychange",update);
   reduced.onchange = () => {paused=reduced.matches;update()};
