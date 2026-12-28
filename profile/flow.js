@@ -68,6 +68,21 @@ function start(gl) {
   const loc = name => gl.getUniformLocation(program,name);
   const gravity = loc("gravity");
   const burst = loc("burst");
+  const readings = loc("readings");
+  const origin = loc("origin");
+  const earth = document.querySelector("#earth");
+  const data = [0,0,0,0];
+  const desired = [0,0,0,0];
+  let quakeAt=-Infinity;
+  window.addEventListener("pulse-change",({detail})=>{
+    if(Number.isFinite(detail.btc)) desired[0]=Math.tanh(detail.btc/4);
+    if(Number.isFinite(detail.kp)) desired[1]=Math.min(1,detail.kp/9);
+    if(Number.isFinite(detail.night)) desired[3]=detail.night;
+    if(detail.quake && !paused && visible && !document.hidden){
+      quakeAt=clock;
+      desired[2]=Math.min(1,detail.quake/7);
+    }
+  });
   const screen = loc("screen"), pointer = loc("pointer"), time = loc("time"), weights = loc("weights");
   let visible = false, paused = reduced.matches, frame = 0, last = 0, clock = 0, count;
   let mode=0, changed=0, transition=0, force=0, held=false, pulseUntil=0;
@@ -94,6 +109,7 @@ function start(gl) {
     gl.vertexAttribPointer(a,4,gl.UNSIGNED_SHORT,true,0,0);
     gl.uniform1f(gravity,force);
     gl.uniform4fv(burst,blast);
+    gl.uniform4fv(readings,data);
     gl.uniform1f(time,clock);
     gl.uniform3fv(pointer,mouse);
     gl.uniform3fv(weights,mix);
@@ -138,6 +154,9 @@ function start(gl) {
       else if (clock>interrupted) blast[3]*=Math.exp(-dt*17);
     }
     const pressed=held || releasePending;
+    for(let i=0;i<4;i++) data[i]+=(desired[i]-data[i])*(1-Math.exp(-dt*1.5));
+    const age=clock-quakeAt;
+    data[2]=age<3 ? desired[2]*Math.sin(age*5)*Math.exp(-age*1.4) : 0;
     force+=(Number(pressed)-force)*(1-Math.exp(-dt*(pressed?12:5)));
     for (let i=0;i<3;i++) {
       if (!releasePending) mouse[i] += (target[i]-mouse[i])*(1-Math.exp(-dt*(pressed?19:7)));
@@ -157,15 +176,18 @@ function start(gl) {
     canvas.width=Math.round(w*ratio);
     canvas.height=Math.round(h*ratio);
     gl.viewport(0,0,canvas.width,canvas.height);
-    const unit=w<=760 ? Math.min(w*.40,174) : Math.min(w*.205,h*.408);
+    const rect=earth.getBoundingClientRect();
+    const unit=rect.width*.66;
     gl.useProgram(lens);
     gl.uniform2f(extent,unit*2/w,unit*2/h);
     gl.useProgram(program);
+    gl.uniform3f(origin,.5,(rect.top+rect.height/2-canvas.getBoundingClientRect().top)/h,unit);
     gl.uniform3f(screen,w,h,ratio);
     count = Math.min(limit, Math.round(Math.min(w/1440,h/740)**1.55 * 215000 + 9000));
     draw();
   }
   new ResizeObserver(resize).observe(canvas);
+  new ResizeObserver(resize).observe(earth);
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update()}).observe(canvas);
   document.addEventListener("visibilitychange",update);
   reduced.onchange = () => {paused=reduced.matches;update()};
@@ -184,7 +206,7 @@ function start(gl) {
   window.addEventListener("pointermove",move,{passive:true});
   window.addEventListener("pointerdown",e=>{
     if (paused || !visible || !e.isPrimary || e.button!==0 ||
-        e.target.closest("a,button,select,#activity")) return;
+        e.target.closest("a,button,select,article,dialog,#earth,#activity")) return;
     move(e);
     if (!target[2]) return;
     held=true;

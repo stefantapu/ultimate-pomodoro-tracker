@@ -1,0 +1,109 @@
+:root{--accent:#69f5d4;--sub:#a3b8c5;--border:1px solid #a7ddee26}
+main,header,footer{width:min(92%,1450px)}
+header{height:82px}
+.brand{align-items:center;gap:14px;font-weight:800;letter-spacing:-.04em;font-size:20px}
+.brand img{width:42px}
+nav a:first-child{color:var(--mint)}
+#pulse{position:relative;padding:16px 0 62px}
+.pulse-heading{text-align:center}
+h1{font-size:clamp(44px,4vw,70px);margin:0 0 9px;letter-spacing:-.055em}
+.clock{display:flex;align-items:center;justify-content:center;gap:12px;color:#c5d6e0;font:13px Consolas,monospace}
+.clock span{color:#7093a2}
+.clock button{padding:3px;color:var(--mint)}
+.clock svg{width:12px;height:12px;vertical-align:middle}
+#pulse .motion:not([hidden]){top:34px;bottom:auto;right:0}
+.scene{height:940px;background:#02060a}
+.scene::after{background:linear-gradient(180deg,#040c12e8,#040c129c 19%,transparent 29%,transparent 68%,#040d13),linear-gradient(90deg,#030b1199,transparent 37%,transparent 63%,#030b1199)}
+.scene canvas.ready{opacity:.68}
+.scene.fallback{background-position:100% center}
+.instruments{display:grid;grid-template-columns:24% minmax(0,1fr) 24%;align-items:center;padding:22px 0;gap:0}
+.planet{grid-row:1;grid-column:2;display:grid;justify-items:center;align-content:center;min-width:0}
+.viewport{position:relative;width:min(100%,clamp(468px,37.5vw,600px));aspect-ratio:1}
+#earth{display:block;width:100%;height:100%;cursor:grab;touch-action:none;border-radius:50%;filter:drop-shadow(0 0 22px #00dbff36)}
+#earth:active{cursor:grabbing}
+.marker-label{position:absolute;background:#031019ed;border:var(--border);padding:7px 10px;border-radius:7px;font:12px/1.35 Consolas,monospace;max-width:185px;transform:translate(-50%,-115%);pointer-events:none;text-align:center;box-shadow:0 3px 14px #0009}
+.orbit-controls{display:flex;justify-content:center;gap:6px;position:relative;margin:-4px 0 5px}
+.orbit-controls button{border:var(--border);border-radius:50%;width:36px;height:36px;display:grid;place-items:center;background:#04101ae6;font:20px Arial;color:#dce7ed}
+.orbit-controls button:hover,.orbit-controls [aria-pressed=true]{color:var(--mint);border-color:#6df4d48a}
+.rail{display:grid;gap:16px;min-width:0}
+.west{grid-column:1;grid-row:1}
+.east{grid-column:3;grid-row:1}
+#pulse article{padding:clamp(16px,1.52vw,25px);background:linear-gradient(115deg,#0e202ae8,#06121be8);border:var(--border);border-radius:18px;backdrop-filter:blur(19px);color:var(--sub);font-size:14px;min-width:0;font-variant-numeric:tabular-nums}
+#pulse h2{color:#f3f8fa;font-size:clamp(16px,1.24vw,21px);letter-spacing:-.025em;gap:9px;margin-bottom:17px}
+#pulse h2 svg{width:21px;height:21px;stroke-width:1.75;flex-shrink:0}
+#pulse h2 button{color:inherit;padding:0;letter-spacing:inherit;text-align:left}
+#pulse h2 button:hover{color:var(--mint)}
+#pulse h2 :is(time,small){margin-left:auto;color:var(--sub);font:12px Consolas,monospace;white-space:nowrap}
+#pulse strong{color:#f2f7fa;font-weight:700}
+.num{font-size:clamp(27px,2.2vw,38px);letter-spacing:-.045em;line-height:1.25}
+.info{font-size:13px;line-height:1.55;margin-top:8px;color:#afc4ce}
+.row,.quote,.reading,.sky{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sky{justify-content:start;gap:16px}
+.sky svg{width:43px;height:43px;stroke-width:1.4;color:#ffcb77}
+.credit{display:inline-block;font-size:12px;margin-top:8px}
+.sky .num{font-size:clamp(36px,3vw,49px)}
+.measure{margin-top:14px;border-top:var(--border);padding-top:12px;display:flex;justify-content:space-between;gap:6px;font-size:13px}
+.quote{padding:12px 0;min-height:60px;font-size:13px}
+.quote:not(:last-child){border-bottom:var(--border)}
+.extra{padding-top:12px;font-size:13px}
+#wind{margin-top:12px;border-top:var(--border)}
+.signals details{font-size:13px;margin-top:8px;line-height:1.75}
+.signals summary{cursor:pointer;color:var(--mint)}
+.quote:last-child{padding-bottom:0}
+.quote b{font-size:14px;color:#e5edf3}
+.quote strong{display:block;font-size:15px}
+.quote>span:last-child{text-align:right}
+.up{color:#65f0bf}.down{color:#ff917e}
+.chart{width:32%;height:32px;overflow:visible}
+#kp .chart{width:100%;height:42px;margin-top:14px}
+#quakes .row{padding:0 0 14px}
+.event{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border-top:var(--border);padding:12px 0;font-size:13px;color:#dfe8ec}
+.event:last-child{padding-bottom:0}
+.event b{color:#ffb378;font:600 14px Consolas,monospace}
+.event span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.event time{color:var(--sub);font:12px Consolas,monospace}
+.signals{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+#pulse .signals h2{margin-bottom:13px}
+.signals .num{font-size:clamp(21px,1.9vw,30px)}
+#credits{background:#091922;color:white;border:var(--border);max-width:min(94vw,540px);max-height:88dvh;border-radius:20px;padding:26px}
+#credits::backdrop{background:#000a;backdrop-filter:blur(7px)}
+#credits form{float:right;font-size:24px}
+#credits p{font-size:14px;line-height:1.55;color:#b1c6d0;margin:16px 0}
+#credits a,#retry{color:var(--mint)}
+#feed-status div{padding:9px 0;display:flex;justify-content:space-between;gap:10px;font-size:13px;border-top:var(--border)}
+#feed-status span{text-align:right;color:#c5d7e3}
+#about,#activity{max-width:1220px;margin-inline:auto}
+#about h2{font-size:clamp(40px,6vw,78px);margin:10px 0 22px}
+@media(min-width:951px) and (max-width:1120px){
+  .instruments{grid-template-columns:26% 48% 26%}
+  #pulse article{padding:15px}
+  .measure{font-size:12px}
+  .quote .chart{width:23%}
+}
+@media(max-width:950px){
+  .instruments{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .planet{grid-column:1/-1}
+  .west,.east{grid-column:auto;grid-row:2;align-content:start}
+  #pulse .motion:not([hidden]){position:static;margin:8px auto 0;width:fit-content}
+  .signals{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .signals article:last-child{grid-column:1/-1}
+  .scene{height:810px}
+  #pulse{padding-bottom:38px;display:flex;flex-direction:column}
+
+
+}
+@media(max-width:640px){
+  .brand{font-size:0;gap:0}
+  .brand img{width:38px}
+  header{height:64px}
+  #pulse{padding-top:10px}
+  .clock{font-size:12px}
+  .instruments,.signals{grid-template-columns:100%;gap:12px}
+  .instruments{padding:14px 0 12px}
+  .west,.east{grid-row:auto;gap:12px}
+  #pulse article{padding:19px}
+
+
+  .scene{height:calc(355px + 92vw)}
+  .marker-label{max-width:145px;font-size:11px}
+}

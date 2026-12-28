@@ -1,6 +1,8 @@
 precision highp float;
 attribute vec4 seed;
 uniform vec3 screen, pointer, weights;
+uniform vec3 origin;
+uniform vec4 readings;
 uniform float time,gravity;
 uniform vec4 burst; // origin, seconds since release, charge
 varying vec4 tint;
@@ -18,9 +20,8 @@ vec2 infall(vec2 d,float charge,out float capture) {
 
 void main(){
   float w=screen.x, h=screen.y;
-  bool mobile=w<=760.;
-  vec2 center=mobile ? vec2(.55,.43) : vec2(.758,.49);
-  float unit=mobile ? min(w*.40,174.) : min(w*.205,h*.408);
+  vec2 center=origin.xy;
+  float unit=origin.z;
   float t=time*.29;
   float u=seed.x, v=seed.y, z=seed.z, r=seed.w;
   float angle=u*6.2831853;
@@ -50,6 +51,9 @@ void main(){
   vec2 sphere=turn(-.48)*globe.xy*.88;
 
   vec2 p=orbit*weights.x+wave*weights.y+sphere*weights.z;
+  // Kp increases local turbulence. Only a new USGS event creates a wave.
+  p+=readings.y*.17*vec2(sin(9.*p.y+time),cos(8.*p.x-time));
+  p*=1.+readings.z*.28;
   vec2 base=p;
   vec2 cursor=(pointer.xy-center)*screen.xy/unit;
   vec2 d=p-cursor;
@@ -88,7 +92,9 @@ void main(){
              weights.z*(.5+.5*globe.z);
   vec3 aqua=mix(vec3(.015,.46,.39),vec3(.21,1.,.79),smoothstep(.0,.48,band));
   vec3 blue=mix(vec3(.025,.43,1.),vec3(.56,.27,1.),smoothstep(.65,1.,band));
-  vec3 color=mix(aqua,blue,smoothstep(.48,.79,band));
+  vec3 color=mix(aqua,blue,smoothstep(.48,.79,band+.15*readings.w));
+  color=mix(color,readings.x<0.?vec3(.69,.33,1.):vec3(.04,1.,.52),abs(readings.x)*.58);
+  color=mix(color,vec3(1.,.49,.18),abs(readings.z));
   float alpha=(.23+.46*z)*(.64+.46*light);
   float size=.85+1.04*z;
   if(r>.895){
